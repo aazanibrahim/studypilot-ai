@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# StudyPilot AI — fictional hackathon demonstration. No private user data is
+# served from this build; all demonstration profiles are stored in the browser.

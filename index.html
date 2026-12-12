@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10121b" />
+    <meta name="description" content="StudyPilot AI — your smart study space. A grade-adaptive AI learning cockpit built for the GlenTech Summit I AI Hackathon." />
+    <title>StudyPilot AI — Your Smart Study Space</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2310121b'/%3E%3Cpath d='M32 12l17 9-17 9-17-9 17-9z' fill='%23f6b83f'/%3E%3Cpath d='M19 26v12c0 5 6 9 13 9s13-4 13-9V26l-13 7-13-7z' fill='%2340d6b0'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      // Apply saved appearance before paint to prevent a white flash in dark mode.
+      (function () {
+        try {
+          var raw = localStorage.getItem('studypilot:v1');
+          var mode = 'system';
+          if (raw) {
+            var s = JSON.parse(raw);
+            var p = (s.profiles || []).find(function (x) { return x.id === s.activeProfileId; });
+            if (p && p.preferences && p.preferences.appearance) mode = p.preferences.appearance.mode;
+          }
+          var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

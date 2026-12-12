@@ -1,0 +1,149 @@
+/**
+ * StudyPilot AI — optional secure AI proxy.
+ *
+ * This tiny server exists so that, if a judge or developer configures an
+ * OpenAI-compatible API, the API key never reaches the browser. The frontend
+ * only sees /api/ai/health and /api/ai/chat.
+ *
+ * Run:
+ *   $env:AI_API_KEY="..."   (PowerShell)
+ *   npm run server
+ *   $env:VITE_LIVE_AI="true"; npm run dev
+ *
+ * Without these variables the app is fully functional using its offline,
+ * verified engine. The server does not pretend AI is configured.
+ */
+import { createServer } from 'node:http'
+
+const PORT = Number(process.env.PORT || 8787)
+const API_KEY = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
+const BASE_URL = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '')
+const MODEL = process.env.AI_MODEL || 'gpt-4o-mini'
+
+const buckets = new Map()
+
+function rateLimited(ip) {
+  const now = Date.now()
+  const entry = buckets.get(ip) || { count: 0, reset: now + 60_000 }
+  if (now > entry.reset) {
+    entry.count = 0
+    entry.reset = now + 60_000
+  }
+  entry.count++
+  buckets.set(ip, entry)
+  return entry.count > 20
+}
+
+function json(res, status, body) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  })
+  res.end(JSON.stringify(body))
+}
+
+function readJson(req, maxBytes = 24_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > maxBytes) {
+        reject(new Error('Request too large'))
+        req.destroy()
+      } else chunks.push(chunk)
+    })
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      } catch {
+        reject(new Error('Invalid JSON'))
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function buildSystemPrompt(context) {
+  const c = context || {}
+  const mastery = Array.isArray(c.mastery) ? c.mastery.slice(0, 20).map((m) => `${m.topic}: ${m.mastery ?? 'not assessed'}% (${m.evidence} answers)`).join('; ') : 'not supplied'
+  const tasks = Array.isArray(c.upcomingTasks) ? c.upcomingTasks.slice(0, 8).map((t) => `${t.title} (${t.type}) due ${t.due}`).join('; ') : 'none'
+  const quizzes = Array.isArray(c.recentQuizzes) ? c.recentQuizzes.slice(0, 6).map((q) => `${q.title}: ${q.accuracy}%`).join('; ') : 'none'
+  return [
+    'You are StudyPilot, a careful study assistant in a fictional hackathon demonstration app.',
+    'You help a student plan, understand, retrieve and reflect. Be kind, specific and concise (under 220 words unless asked for a detailed plan).',
+    'Use only the provided context for claims about this learner. Never invent grades, mastery scores or deadlines.',
+    'If evidence is missing, say it is not assessed yet. Do not call a learner permanently weak; describe evidence as temporary.',
+    `Student: ${c.displayName || 'Learner'}, role ${c.role || 'student'}, grade ${c.gradeLevel || 'unknown'}.`,
+    `Subjects: ${(c.subjects || []).join(', ') || 'none supplied'}.`,
+    `Mastery evidence: ${mastery}.`,
+    `Upcoming work: ${tasks}.`,
+    `Recent quizzes: ${quizzes}.`,
+    `Study minutes recorded: ${c.studyMinutes ?? 0}; streak ${c.streak ?? 0} days; available study minutes today: ${c.availableToday ?? 'not supplied'}.`,
+    `Preferences: explanation level ${c.preferences?.explanationLevel || 'grade'}, detail ${c.preferences?.detail || 'medium'}, tone ${c.preferences?.tone || 'encouraging'}.`,
+    'Never request passwords, contact details, photographs or sensitive personal data.',
+    'Make clear that you can make mistakes and that study content should be checked against notes or a teacher when it matters.',
+  ].join('\n')
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host}`)
+  const ip = req.socket.remoteAddress || 'unknown'
+
+  if (req.method === 'GET' && url.pathname === '/api/ai/health') {
+    return json(res, 200, { configured: Boolean(API_KEY), model: API_KEY ? MODEL : null, mode: 'server-proxy', live: Boolean(API_KEY) })
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/ai/chat') {
+    if (!API_KEY) {
+      return json(res, 503, { error: 'Live AI is not configured on this server. The app will use the offline verified engine.' })
+    }
+    if (rateLimited(ip)) return json(res, 429, { error: 'Too many AI requests. Please slow down.' })
+    try {
+      const body = await readJson(req)
+      const message = typeof body.message === 'string' ? body.message.trim().slice(0, 2_000) : ''
+      if (!message) return json(res, 400, { error: 'A message is required.' })
+
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 30_000)
+      const upstream = await fetch(`${BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            { role: 'system', content: buildSystemPrompt(body.context) },
+            { role: 'user', content: message },
+          ],
+          temperature: 0.4,
+          max_tokens: 700,
+        }),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeout))
+
+      if (!upstream.ok) {
+        const status = upstream.status
+        return json(res, 502, { error: upstream.status === 401 || upstream.status === 403 ? 'The AI provider rejected the server API key.' : `The AI provider returned ${status}. The offline engine is still available.` })
+      }
+      const data = await upstream.json()
+      const text = data?.choices?.[0]?.message?.content
+      if (typeof text !== 'string' || !text.trim()) return json(res, 502, { error: 'The AI provider returned an empty answer.' })
+      return json(res, 200, { text: text.trim(), model: MODEL })
+    } catch (err) {
+      const aborted = err instanceof Error && err.name === 'AbortError'
+      return json(res, 500, { error: aborted ? 'The AI request timed out. Use the offline engine meanwhile.' : 'The AI request failed. Use the offline engine meanwhile.' })
+    }
+  }
+
+  return json(res, 404, { error: 'Not found' })
+})
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`StudyPilot AI proxy listening on http://127.0.0.1:${PORT}`)
+  console.log(API_KEY ? `Live mode configured with ${MODEL}. The key is never sent to the browser.` : 'No AI_API_KEY configured — /api/ai/health reports live mode as disabled.')
+})

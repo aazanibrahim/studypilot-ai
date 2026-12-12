@@ -1,0 +1,66 @@
+/**
+ * Everything shown on the in-app Credits page. Keep this in sync with CREDITS.md.
+ *
+ * TEAM: add each real team member and what they actually did before submission.
+ * Leave it empty rather than inventing names — the page hides the section when empty.
+ */
+
+export interface TeamCredit {
+  name: string
+  contribution: string
+}
+
+export const TEAM: TeamCredit[] = []
+
+export interface AIToolCredit {
+  tool: string
+  model: string
+  usedFor: string[]
+}
+
+export const AI_TOOLS: AIToolCredit[] = [
+  {
+    tool: 'OpenCode',
+    model: 'DeepSeek',
+    usedFor: [
+      'Built the first version of the app: project setup, pages, data model and core algorithms',
+      'Wrote the fictional demo data, question templates and first drafts of the documentation',
+    ],
+  },
+  {
+    tool: 'Claude Code',
+    model: 'Claude Opus',
+    usedFor: [
+      'Reviewed the project against the GlenTech AI Hackathon guide',
+      'Fixed bugs (Hard Mode timer, mobile menu labels, demo coin balance, a date-dependent test)',
+      'Added username + PIN sign-in, grouped navigation and this Credits page',
+    ],
+  },
+]
+
+export interface LibraryCredit {
+  name: string
+  licence: string
+  usedFor: string
+}
+
+export const LIBRARIES: LibraryCredit[] = [
+  { name: 'React & React DOM', licence: 'MIT', usedFor: 'User interface' },
+  { name: 'TypeScript', licence: 'Apache-2.0', usedFor: 'Type safety' },
+  { name: 'Vite', licence: 'MIT', usedFor: 'Development server and production build' },
+  { name: 'Tailwind CSS', licence: 'MIT', usedFor: 'Styling on top of CSS variables' },
+  { name: 'Lucide React', licence: 'ISC', usedFor: 'Icons' },
+  { name: 'Recharts', licence: 'MIT', usedFor: 'Progress, mastery, grade and class charts' },
+  { name: 'React Router', licence: 'MIT', usedFor: 'Page navigation' },
+  { name: 'Vitest', licence: 'MIT', usedFor: 'Automated algorithm tests' },
+  { name: 'clsx', licence: 'MIT', usedFor: 'Conditional class names' },
+  { name: 'Ollama + Llama 3.2 1B', licence: 'MIT / Llama 3.2 Community', usedFor: 'Optional local live AI' },
+]
+
+export const ASSETS: { title: string; detail: string }[] = [
+  { title: 'Fonts', detail: 'Fraunces, DM Sans and Outfit from Google Fonts (SIL Open Font License), with system fallbacks.' },
+  { title: 'Avatars & art', detail: 'Native emoji and characters drawn in code. No stock photos or copyrighted illustrations.' },
+  { title: 'Sounds', detail: 'Focus sounds and chimes are generated in the browser with the Web Audio API. No audio files.' },
+  { title: 'Study content', detail: 'Question templates, facts and explanations were written for this project and reviewed by the team.' },
+  { title: 'Sample data', detail: 'Every student, teacher, parent, class and mark is fictional demonstration data.' },
+]
