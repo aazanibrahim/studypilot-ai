@@ -866,6 +866,13 @@ export function seedAppState(): AppState {
   teacher.preferences.notifications = defaultNotifications()
   teacher.preferences.study.dailyGoalMinutes = 45
   teacher.preferences.study.focusMinutes = 30
+  teacher.teacherPrefs = {
+    defaultClassroomId: 'class_8b',
+    defaultAssignmentType: 'homework',
+    defaultDueDays: 3,
+    defaultDueTime: '18:00',
+    notifyStudents: true,
+  }
   const parent = studentProfile('jordan', 'Jordan Chen', 'turtle', undefined)
   parent.role = 'parent'
   parent.title = 'Parent of Maya & Leo'

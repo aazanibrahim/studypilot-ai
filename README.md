@@ -50,11 +50,54 @@ npm run dev          # development server (offline AI unless proxy running)
 npm run dev:live     # local Ollama AI proxy + frontend together
 npm run build        # TypeScript check + production build
 npm run preview      # preview the production build
-npm test             # 58 automated tests (algorithms + sign-in)
+npm test             # 67 automated tests (algorithms, sign-in, focus guard, Google + email linking)
 npm run server       # optional secure live-AI proxy (port 8787)
 ```
 
 ---
+
+## Optional extras
+
+### Parent focus goal in Chrome (Focus Guard extension)
+
+Install `extension/` on the child's Chrome (`chrome://extensions` → Developer mode → Load unpacked),
+then sign in to StudyPilot as the child once. See [extension/README.md](extension/README.md).
+
+### Sign in with Google
+
+1. In Google Cloud Console → APIs & Services → Credentials, create an **OAuth client ID** of type
+   **Web application**. Add `http://localhost:5173` and `http://localhost` as Authorized
+   JavaScript origins.
+2. Put the client ID in `.env.local`: `VITE_GOOGLE_CLIENT_ID=…apps.googleusercontent.com`, then
+   restart `npm run dev`.
+3. Sign in with username + PIN, open **Settings → Account & profile → Google account** and link.
+   After that, “Sign in with Google” on the sign-in screen opens that account.
+
+StudyPilot keeps only a scrambled Google account id. The name, email and photo Google provides are
+discarded and never stored, which keeps the app within the hackathon's sample-data rule.
+
+### Link an email (Gmail or any address) and reset a forgotten PIN
+
+Works like an activation email: StudyPilot emails a 6-digit code, and typing it proves the address
+is yours. After that you can sign in with the email instead of the username, and **Forgot PIN?** on
+the sign-in screen emails a code to set a new PIN.
+
+1. Run the app with `npm run dev:live` (or `npm run server` next to `npm run dev`) — the codes
+   come from the small Node server, never from the browser.
+2. To send real emails through Gmail, create an **App password** (Google Account → Security →
+   2-Step Verification → App passwords) and add to `.env.local`:
+   ```
+   SMTP_USER=yourname@gmail.com
+   SMTP_PASS=abcdefghijklmnop
+   ```
+   Without these the server runs in **local mode**: no email is sent and the page shows the code,
+   clearly labelled, so the flow can be demonstrated offline.
+3. Sign in, open **Settings → Account & profile → Email**, enter the address and type the code.
+
+Codes expire after 10 minutes, allow 5 tries, can be resent once a minute (5 per hour per address)
+and are kept only in the server's memory. The verified email is stored only in that browser's
+account list — there is still no online account database, so it does not sync between devices.
+For the hackathon demo use a team test address: the guide asks teams not to collect real personal data.
 
 ## What is included
 
@@ -118,8 +161,10 @@ To use a hosted OpenAI-compatible provider instead, set `AI_API_KEY`, `AI_BASE_U
 
 - **Separate student, teacher and parent experiences**, each with its own dashboard, navigation,
   widgets, notifications, theme and settings.
+- Parent settings cover linked children, focus-goal shortcuts and report delivery.
+- Teacher settings cover default classroom, task type, due offset/time and whether students are notified.
 - Teacher assignment publishing flows into linked demonstration students’ **My Work**.
-- Parent reports are read-only, but a parent can set a daily **focus goal** and a blocked app/site list. StudyPilot locks its own social and reward areas until the child completes that goal.
+- Parent reports are read-only, but a parent can set a daily **focus goal** and a blocked app/site list. StudyPilot locks its own social and reward areas until the child completes that goal, and the **StudyPilot Focus Guard** Chrome extension (`extension/`) blocks the listed websites in Chrome until then.
 - Multiple AI/evidence features work together through one shared learning profile.
 - Accessibility options, keyboard shortcuts (`Ctrl/Cmd + K`), responsive layouts and lazy routes.
 - Device-local sign-in (username + PIN), navigation grouped into Plan · Learn · Track ·
@@ -150,9 +195,14 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
   study content must be reviewed before use.
 - **Notifications:** reminders work while the page is open. A closed browser cannot receive
   reminders without a service worker and a push provider. This build does not pretend otherwise.
-- **Parent focus blocking:** a browser page cannot block other apps or tabs system-wide. The parent
-  focus goal locks StudyPilot’s own social, leaderboard, achievement and reward routes; the chosen
-  app/site list is a visible contract, not operating-system enforcement.
+- **Parent focus blocking:** inside StudyPilot the goal locks the social, leaderboard, achievement and
+  reward routes. With the Focus Guard extension installed, Chrome blocks the listed websites until
+  the goal is met. It syncs when the child has StudyPilot open in that browser, cannot block phone
+  or desktop apps (their websites are blocked instead), and can be switched off by anyone with
+  access to `chrome://extensions`.
+- **Google sign-in:** optional and off until `VITE_GOOGLE_CLIENT_ID` is set. It is for linking an
+  existing account, not creating one. Without a server the Google token's signature is not
+  verified, so it is as trustworthy as the device-local PIN, no more.
 - **Sign-in:** accounts and PINs exist only in this browser. There is no server, password reset
   or cross-device login. A 4–6 digit PIN stops casual access on a shared device; it is not strong
   security.

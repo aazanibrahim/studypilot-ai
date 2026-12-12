@@ -195,6 +195,13 @@ export interface Profile {
     includeStudyTime: boolean
     includeRecommendations: boolean
   }
+  teacherPrefs?: {
+    defaultClassroomId: string
+    defaultAssignmentType: TaskType
+    defaultDueDays: number
+    defaultDueTime: string
+    notifyStudents: boolean
+  }
   preferences: {
     appearance: AppearancePrefs
     dashboard: DashboardPrefs

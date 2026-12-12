@@ -4,11 +4,14 @@ import { useApp } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
 import { DEMO_ACCOUNTS, DEMO_PIN, validatePin, validateUsername } from '../lib/auth'
 import { roleLabel } from '../lib/utils'
-import { Alert, Avatar, Button, Field, Input } from '../components/ui'
+import { Alert, Avatar, Button, Field, Input, Modal } from '../components/ui'
+import { GoogleSignInButton, googleSignInAvailable } from '../components/GoogleSignIn'
+import { EmailCodeForm } from '../components/EmailCodeForm'
 
 export function LoginPage() {
   const { state } = useApp()
-  const { accounts, signIn, startSignUp, register } = useAuth()
+  const { accounts, signIn, startSignUp, register, signInWithGoogle } = useAuth()
+  const [forgotOpen, setForgotOpen] = useState(false)
   const [username, setUsername] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -23,7 +26,7 @@ export function LoginPage() {
     e.preventDefault()
     setError(null)
     if (!username.trim() || !pin) {
-      setError('Enter your username and PIN.')
+      setError('Enter your username (or linked email) and PIN.')
       return
     }
     const result = signIn(username, pin)
@@ -86,20 +89,30 @@ export function LoginPage() {
             <h2 className="display-title mt-2 text-3xl">Sign in</h2>
 
             <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
-              <Field label="Username" htmlFor="login-username">
-                <Input id="login-username" value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} autoComplete="username" autoFocus placeholder="e.g. maya" maxLength={20} />
+              <Field label="Username or email" htmlFor="login-username">
+                <Input id="login-username" value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} autoComplete="username" autoFocus placeholder="e.g. maya" maxLength={120} />
               </Field>
-              <Field label="PIN" htmlFor="login-pin">
+              <Field label={<span className="flex items-center justify-between"><span>PIN</span><button type="button" onClick={() => setForgotOpen(true)} className="text-[0.68rem] font-semibold normal-case tracking-normal" style={{ color: 'var(--primary)' }}>Forgot PIN?</button></span>} htmlFor="login-pin">
                 <input className="input" id="login-pin" ref={pinRef} type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="current-password" placeholder="••••" />
               </Field>
               {error ? <Alert tone="danger">{error}</Alert> : null}
               <Button type="submit" size="lg" className="w-full"><LogIn size={16} /> Sign in</Button>
             </form>
 
+            {googleSignInAvailable ? (
+              <div className="mt-4">
+                <div className="mb-3 flex items-center gap-3 text-[0.65rem] faint"><span className="h-px flex-1" style={{ background: 'var(--border)' }} />or<span className="h-px flex-1" style={{ background: 'var(--border)' }} /></div>
+                <GoogleSignInButton onCredential={(credential) => setError(signInWithGoogle(credential))} />
+                <p className="mt-1.5 text-center text-[0.62rem] faint">Works after you link Google in Settings. StudyPilot keeps only a scrambled Google id — never your name, email or photo.</p>
+              </div>
+            ) : null}
+
             <div className="mt-3 flex items-center justify-center gap-1 text-xs">
               <span className="faint">New here?</span>
               <button type="button" onClick={startSignUp} className="font-semibold" style={{ color: 'var(--primary)' }}><UserPlus size={12} className="mr-1 inline" />Create an account</button>
             </div>
+
+            <ForgotPinModal open={forgotOpen} onClose={() => setForgotOpen(false)} />
 
             {demoAccounts.length ? (
               <div className="mt-7 rounded-[calc(var(--radius)*0.7)] border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
@@ -169,5 +182,50 @@ function ClaimProfiles({ profiles, onClaim }: { profiles: { id: string; displayN
         ))}
       </div>
     </div>
+  )
+}
+
+/** Forgot PIN: prove access to the linked email with a code, then choose a new PIN. */
+function ForgotPinModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { accounts, resetPinWithEmail } = useAuth()
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null)
+  const [pin, setPin] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const close = () => {
+    setVerifiedEmail(null)
+    setPin('')
+    setConfirm('')
+    setError(null)
+    onClose()
+  }
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    if (!verifiedEmail) return
+    if (pin !== confirm) return setError('PINs do not match.')
+    const message = resetPinWithEmail(verifiedEmail, pin)
+    if (message) setError(message)
+    else close()
+  }
+  return (
+    <Modal open={open} onClose={close} title="Reset your PIN" description="We email a code to the address linked to your account. Only accounts with a verified email can be reset this way." size="sm">
+      {!verifiedEmail ? (
+        <EmailCodeForm
+          purpose="reset"
+          check={(email) => (accounts.some((a) => a.email === email.trim().toLowerCase()) ? null : 'No account on this device has that email linked. Ask a parent or teacher, or create a new account.')}
+          onVerified={setVerifiedEmail}
+        />
+      ) : (
+        <form className="space-y-3" onSubmit={save}>
+          <p className="text-xs muted">Email confirmed: <strong>{verifiedEmail}</strong>. Choose a new 4–6 digit PIN.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="New PIN"><Input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="new-password" autoFocus /></Field>
+            <Field label="Repeat new PIN"><Input type="password" inputMode="numeric" value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="new-password" /></Field>
+          </div>
+          {error ? <p className="text-xs" style={{ color: 'var(--accent)' }}>{error}</p> : null}
+          <Button type="submit" className="w-full" disabled={!pin || !confirm}>Save PIN and sign in</Button>
+        </form>
+      )}
+    </Modal>
   )
 }

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import {
   KeyRound,
   Accessibility, ArrowDown, ArrowUp, Bell, BookOpen, BrainCircuit, Check, ChevronRight, Clock3, Database,
-  Download, Eye, EyeOff, FileJson, Focus, Gauge, Grid3x3, Image, Info, LayoutDashboard, Moon, Palette,
+  Download, Eye, EyeOff, FileJson, Focus, Gauge, GraduationCap, Grid3x3, Image, Info, LayoutDashboard, Moon, Palette,
   Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Timer, Trash2,
-  Type, Upload, UserRound, Volume2, Wand2, Zap, Monitor, TriangleAlert, Copy, Pencil
+  Type, Upload, UserRound, Users, Volume2, Wand2, Zap, Monitor, TriangleAlert, Copy, Pencil
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
-import { useAuth } from '../store/AuthStore'
+import { GOOGLE_CLIENT_ID, useAuth } from '../store/AuthStore'
+import { GoogleSignInButton } from '../components/GoogleSignIn'
+import { EmailCodeForm } from '../components/EmailCodeForm'
 import { navFor } from '../components/AppShell'
 import type { AppState, CategoryRule, DesignPack, NotificationCategory, Profile, StudyPrefs, ThemeTokens, WidgetPref } from '../types'
 import { AVATARS, defaultWidgets } from '../data/seed'
@@ -18,12 +20,14 @@ import { notificationSound, REMINDER_OFFSETS } from '../lib/reminders'
 import { contrastRatio, downloadFile, minutesLabel, roleLabel, themeWarnings } from '../lib/utils'
 import { Avatar, Button, Card, ConfirmDialog, Field, Input, Modal, Progress, SectionHeader, Select, Slider, Tabs, Textarea, Toggle } from '../components/ui'
 
-type Section = 'account' | 'appearance' | 'dashboard' | 'study' | 'ai' | 'notifications' | 'popquiz' | 'privacy' | 'focus' | 'gamification' | 'data'
+type Section = 'account' | 'appearance' | 'dashboard' | 'parent' | 'teacher' | 'study' | 'ai' | 'notifications' | 'popquiz' | 'privacy' | 'focus' | 'gamification' | 'data'
 
 const CATEGORIES: { id: Section; label: string; icon: typeof Palette; keywords: string; roles?: Profile['role'][] }[] = [
   { id: 'account', label: 'Account & profile', icon: UserRound, keywords: 'name avatar role grade profile demo' },
   { id: 'appearance', label: 'Appearance & themes', icon: Palette, keywords: 'theme colour color dark light system font radius animation contrast accessibility background gradient preset custom export import' },
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, keywords: 'widgets layout navigation sidebar top default homepage reset dense confetti' },
+  { id: 'parent', label: 'Parent controls', icon: Users, keywords: 'children reports weekly monthly grades quizzes study time suggestions focus goal blocked apps websites', roles: ['parent'] },
+  { id: 'teacher', label: 'Teacher settings', icon: GraduationCap, keywords: 'classroom assignment homework test exam due date time notify students publish defaults', roles: ['teacher'] },
   { id: 'study', label: 'Study preferences', icon: BookOpen, keywords: 'grade goal hours days subjects learning difficulty quiz questions time grading boundaries date week language focus break' },
   { id: 'ai', label: 'AI preferences', icon: BrainCircuit, keywords: 'explanation tone detail recommendation adaptive weak question types planning' },
   { id: 'notifications', label: 'Notifications', icon: Bell, keywords: 'reminders quiet hours dnd sound volume desktop homework exam revision browser push' },
@@ -104,6 +108,12 @@ export function SettingsPage() {
   const prefs = activeProfile.preferences
   const appearance = prefs.appearance
   const study = prefs.study
+  const reportPrefs = activeProfile.reportPrefs ?? { weekly: true, monthly: true, includeGrades: true, includeQuizzes: true, includeStudyTime: true, includeRecommendations: true }
+  const teacherPrefs = activeProfile.teacherPrefs ?? { defaultClassroomId: activeProfile.classroomIds?.[0] ?? 'class_8b', defaultAssignmentType: 'homework' as const, defaultDueDays: 3, defaultDueTime: '18:00', notifyStudents: true }
+  const teacherClassrooms = state.classrooms.filter((c) => !activeProfile.classroomIds?.length || activeProfile.classroomIds.includes(c.id))
+  const linkedChildren = (activeProfile.linkedChildren ?? []).map((id) => state.profiles.find((p) => p.id === id && p.role === 'student')).filter(Boolean)
+  const setReportPref = (patch: Partial<typeof reportPrefs>) => updateProfile({ reportPrefs: { ...reportPrefs, ...patch } })
+  const setTeacherPref = (patch: Partial<typeof teacherPrefs>) => updateProfile({ teacherPrefs: { ...teacherPrefs, ...patch } })
   const resolved = appearance.mode === 'system' ? (systemDark ? 'dark' : 'light') : appearance.mode
   const tokens = appearance[themeEditor]
   const warnings = themeWarnings(tokens)
@@ -351,6 +361,89 @@ export function SettingsPage() {
                   ))}
                 </div>
                 <p className="mt-2 text-[0.65rem] faint">Switching asks for that account’s PIN. Sign-in is device-local, not an online account. Academic data stays consistent between connected demo profiles.</p>
+              </Card>
+            </>
+          ) : null}
+
+          {section === 'parent' ? (
+            <>
+              <Card className="card-pad">
+                <SectionHeader title="Linked children" description="Open a child’s focus goal, reports and shared learning view" icon={<Users size={16} />} />
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {linkedChildren.map((child) => child ? (
+                    <div key={child.id} className="flex items-center gap-3 rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
+                      <Avatar avatar={child.avatar} size={36} name={child.displayName} />
+                      <div className="min-w-0 flex-1"><p className="text-xs font-semibold">{child.displayName}</p><p className="text-[0.62rem] faint">Grade {child.gradeLevel ?? '—'}</p></div>
+                      <Link to={`/children?child=${child.id}&tab=focus`} className="btn btn-secondary btn-sm">Focus goal</Link>
+                    </div>
+                  ) : null)}
+                  {!linkedChildren.length ? <p className="text-xs faint">No linked demonstration children.</p> : null}
+                </div>
+                <p className="mt-2 text-[0.65rem] faint">A parent can set a daily focus goal and blocked app/site list. The child sees the list but cannot edit it.</p>
+              </Card>
+              <Card className="card-pad">
+                <SectionHeader title="Report delivery" description="Choose what appears in the weekly and monthly family reports" icon={<GraduationCap size={16} />} />
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <Toggle checked={reportPrefs.weekly} onChange={(v) => setReportPref({ weekly: v })} label="Weekly report" description="A short seven-day summary." />
+                  <Toggle checked={reportPrefs.monthly} onChange={(v) => setReportPref({ monthly: v })} label="Monthly report" description="A wider trend view." />
+                  <Toggle checked={reportPrefs.includeGrades} onChange={(v) => setReportPref({ includeGrades: v })} label="Include grades" />
+                  <Toggle checked={reportPrefs.includeQuizzes} onChange={(v) => setReportPref({ includeQuizzes: v })} label="Include quizzes" />
+                  <Toggle checked={reportPrefs.includeStudyTime} onChange={(v) => setReportPref({ includeStudyTime: v })} label="Include study time" />
+                  <Toggle checked={reportPrefs.includeRecommendations} onChange={(v) => setReportPref({ includeRecommendations: v })} label="Include suggestions" />
+                </div>
+                <div className="mt-3"><Link to="/reports" className="btn btn-primary btn-sm">Open reports</Link></div>
+              </Card>
+              <Card className="card-pad">
+                <SectionHeader title="Parent controls" description="One writable control, everything else stays read-only" icon={<ShieldCheck size={16} />} />
+                <p className="mt-2 text-[0.7rem] muted leading-relaxed">Parents can set a focus goal, choose blocked apps and websites, and decide which academic evidence appears in reports. Notes, quiz answers and the child’s appearance settings remain private.</p>
+                <p className="mt-2 text-[0.65rem] faint">This is a browser demonstration. Device-wide app blocking needs an installed parental-control tool.</p>
+              </Card>
+            </>
+          ) : null}
+
+          {section === 'teacher' ? (
+            <>
+              <Card className="card-pad">
+                <SectionHeader title="Assignment defaults" description="New assignments start with these values" icon={<GraduationCap size={16} />} />
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <Field label="Default classroom">
+                    <Select value={teacherPrefs.defaultClassroomId} onChange={(e) => setTeacherPref({ defaultClassroomId: e.target.value })}>
+                      {teacherClassrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name} · {classroom.subjectName}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Default task type">
+                    <Select value={teacherPrefs.defaultAssignmentType} onChange={(e) => setTeacherPref({ defaultAssignmentType: e.target.value as typeof teacherPrefs.defaultAssignmentType })}>
+                      <option value="homework">Homework</option>
+                      <option value="assignment">Assignment</option>
+                      <option value="test">Test</option>
+                      <option value="exam">Exam</option>
+                      <option value="revision">Revision</option>
+                    </Select>
+                  </Field>
+                  <Field label="Default due in" hint="Days from today">
+                    <Input type="number" min={0} max={30} value={teacherPrefs.defaultDueDays} onChange={(e) => setTeacherPref({ defaultDueDays: Math.max(0, Math.min(30, Math.round(Number(e.target.value) || 0))) })} />
+                  </Field>
+                  <Field label="Default due time">
+                    <Input type="time" value={teacherPrefs.defaultDueTime} onChange={(e) => setTeacherPref({ defaultDueTime: e.target.value || '18:00' })} />
+                  </Field>
+                </div>
+                <div className="mt-3"><Toggle checked={teacherPrefs.notifyStudents} onChange={(v) => setTeacherPref({ notifyStudents: v })} label="Notify linked students" description="Publish an in-app notification when an assignment is created." /></div>
+              </Card>
+              <Card className="card-pad">
+                <SectionHeader title="Your classrooms" description={`${teacherClassrooms.length} linked demonstration classrooms`} icon={<Users size={16} />} />
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {teacherClassrooms.map((classroom) => (
+                    <div key={classroom.id} className="rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
+                      <p className="text-xs font-semibold">{classroom.name}</p>
+                      <p className="mt-0.5 text-[0.62rem] faint">{classroom.subjectName} · Grade {classroom.gradeLevel} · {classroom.studentIds.length} students</p>
+                      <div className="mt-2 flex gap-2"><Link to={`/classroom?class=${classroom.id}`} className="btn btn-ghost btn-sm">Open</Link><Link to={`/assignments?class=${classroom.id}`} className="btn btn-ghost btn-sm">Assign</Link></div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+              <Card className="card-pad">
+                <SectionHeader title="Teacher privacy" description="Class-level evidence, not private student content" icon={<ShieldCheck size={16} />} />
+                <p className="mt-2 text-[0.7rem] muted leading-relaxed">Teachers see class mastery, assignment completion and support signals. Student notes, quiz answers and personal appearance settings are not exposed.</p>
               </Card>
             </>
           ) : null}
@@ -1035,7 +1128,11 @@ function GripIcon() {
 }
 
 function ChangePinCard() {
-  const { session, changePin } = useAuth()
+  const { session, changePin, accounts, linkGoogle, unlinkGoogle, linkEmail, unlinkEmail } = useAuth()
+  const linkedEmail = accounts.find((a) => a.profileId === session?.profileId)?.email
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const googleLinked = accounts.find((a) => a.profileId === session?.profileId)?.googleLinked ?? false
+  const [googleError, setGoogleError] = useState<string | null>(null)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
@@ -1061,6 +1158,51 @@ function ChangePinCard() {
         </div>
       </form>
       <p className="mt-3 text-[0.65rem] faint">Use a made-up practice PIN. It is stored only as a scrambled hash in this browser and never leaves the device.</p>
+
+      <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
+        <p className="text-sm font-semibold">Google account</p>
+        {!GOOGLE_CLIENT_ID ? (
+          <p className="mt-1 text-[0.7rem] faint">Google sign-in is not set up on this copy of StudyPilot. Add <code>VITE_GOOGLE_CLIENT_ID</code> to <code>.env.local</code> (see README) to turn it on.</p>
+        ) : googleLinked ? (
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <span className="badge badge-primary">Linked</span>
+            <span className="text-[0.7rem] faint">You can use “Sign in with Google” on the sign-in screen.</span>
+            <Button variant="ghost" size="sm" onClick={unlinkGoogle}>Unlink</Button>
+          </div>
+        ) : (
+          <div className="mt-2 max-w-sm">
+            <p className="mb-2 text-[0.7rem] faint">Link a Google account to sign in without typing your PIN.</p>
+            <GoogleSignInButton text="continue_with" onCredential={(credential) => setGoogleError(linkGoogle(credential))} />
+          </div>
+        )}
+        {googleError ? <p className="mt-2 text-xs" style={{ color: 'var(--accent)' }}>{googleError}</p> : null}
+        <p className="mt-2 text-[0.62rem] faint">Privacy: Google tells StudyPilot an account id. StudyPilot scrambles it, saves only that, and discards the name, email and photo. Nothing is sent to a StudyPilot server.</p>
+      </div>
+
+      <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
+        <p className="text-sm font-semibold">Email (Gmail or any address)</p>
+        {linkedEmail ? (
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <span className="badge badge-primary">Verified</span>
+            <span className="text-xs font-medium">{linkedEmail}</span>
+            <Button variant="ghost" size="sm" onClick={unlinkEmail}>Remove</Button>
+          </div>
+        ) : (
+          <div className="mt-2">
+            <p className="mb-2 text-[0.7rem] faint">Link an email to sign in with it and to reset a forgotten PIN. We send a 6-digit code to prove it is yours.</p>
+            <EmailCodeForm
+              purpose="link"
+              check={(email) => {
+                const owner = accounts.find((a) => a.email === email.trim().toLowerCase())
+                return owner && owner.profileId !== session?.profileId ? `That email is already linked to @${owner.username}.` : null
+              }}
+              onVerified={(email) => setEmailError(linkEmail(email))}
+            />
+          </div>
+        )}
+        {emailError ? <p className="mt-2 text-xs" style={{ color: 'var(--accent)' }}>{emailError}</p> : null}
+        <p className="mt-2 text-[0.62rem] faint">Privacy: the email is stored only in this browser. It goes to the StudyPilot server once, just so the code can be emailed, and is not kept there. For the hackathon demo, use a team test address — the guide asks teams not to collect real personal data.</p>
+      </div>
     </Card>
   )
 }

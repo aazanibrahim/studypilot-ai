@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Clock3, Coins, ListChecks, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useApp } from '../store/AppStore'
+import { useFocusGuardConnected } from './FocusBridge'
 import { focusLockProgress } from '../lib/economy'
 import { focusTargetLabel } from '../data/focusTargets'
 import { Card, Progress } from './ui'
@@ -9,6 +10,7 @@ import { Card, Progress } from './ui'
 /** Shown on the child's dashboard and every study page while a parent goal is open. */
 export function FocusLockBanner() {
   const { activeProfile, activeStudent } = useApp()
+  const guard = useFocusGuardConnected()
   const lock = activeStudent.focusLock
   if (activeProfile.role !== 'student' || !lock?.enabled) return null
   const progress = focusLockProgress(activeStudent, lock)
@@ -25,7 +27,7 @@ export function FocusLockBanner() {
             <p className="mt-0.5 text-[0.68rem] faint">
               {complete
                 ? 'Your parent’s blocked list is unlocked for today. Keep the streak going.'
-                : `${progress.remaining.toLocaleString()} ${progress.unit} left today. ${lock.blockedTargets.length} app/site target${lock.blockedTargets.length === 1 ? '' : 's'} are on the list.`}
+                : `${progress.remaining.toLocaleString()} ${progress.unit} left today. ${lock.blockedTargets.length} app/site target${lock.blockedTargets.length === 1 ? '' : 's'} ${guard ? 'blocked in Chrome until then' : 'on the list'}.`}
             </p>
           </div>
         </div>
@@ -40,7 +42,7 @@ export function FocusLockBanner() {
           {lock.blockedTargets.map((id) => <span key={id} className="badge"><LockKeyhole size={9} /> {focusTargetLabel(id)}</span>)}
         </div>
       ) : null}
-      <p className="mt-2 text-[0.6rem] faint">Set by {lock.setBy}. Only StudyPilot’s social and reward areas can be locked inside this browser.</p>
+      <p className="mt-2 text-[0.6rem] faint">Set by {lock.setBy}. {guard ? 'Focus Guard is active in this browser: listed websites are blocked until the goal is done.' : 'StudyPilot’s social and reward areas are locked. Install the Focus Guard Chrome extension to also block the listed websites.'}</p>
     </Card>
   )
 }
@@ -48,6 +50,7 @@ export function FocusLockBanner() {
 /** Blocks the social, leaderboard, achievement and reward routes until the parent goal is complete. */
 export function FocusLockGate({ children }: { children: ReactNode }) {
   const { activeProfile, activeStudent } = useApp()
+  const guard = useFocusGuardConnected()
   const lock = activeStudent.focusLock
   if (activeProfile.role !== 'student' || !lock?.enabled) return <>{children}</>
   const progress = focusLockProgress(activeStudent, lock)
@@ -87,7 +90,7 @@ export function FocusLockGate({ children }: { children: ReactNode }) {
 
           <div className="mt-5 flex items-start gap-2 rounded-xl p-3 text-left" style={{ background: 'var(--primary-faint)' }}>
             <ShieldCheck size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--primary)' }} />
-            <p className="text-[0.65rem] muted leading-relaxed">A web app cannot block other apps or browser tabs. For device-wide blocking, ask a parent to use the device’s parental-control or screen-time settings.</p>
+            <p className="text-[0.65rem] muted leading-relaxed">{guard ? 'The StudyPilot Focus Guard extension is blocking the listed websites in this browser until the goal is done. ' : 'Listed websites are blocked when the StudyPilot Focus Guard Chrome extension is installed. '}Phone and desktop apps need the device’s own parental-control or screen-time settings.</p>
           </div>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-[0.62rem] faint"><Coins size={10} /> Coins and rewards earned still count toward the goal.</p>
         </div>

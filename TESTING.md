@@ -8,7 +8,7 @@ Run:
 npm test
 ```
 
-The suite currently has **58 tests**, all passing. It covers the algorithms most likely to
+The suite currently has **67 tests**, all passing. It covers the algorithms most likely to
 silently break:
 
 ### Mastery (`lib/mastery.ts`)
@@ -97,6 +97,15 @@ scores vary with browser and data.
 - The PIN is never stored; only the right PIN signs in; usernames are case-insensitive.
 - Five wrong PINs lock the account for 30 seconds.
 - Username/PIN validation, demo-account seeding and PIN change.
+
+### Focus Guard bridge (`lib/focusBridge.ts`, `data/focusTargets.ts`)
+- Blocked targets map to websites (apps → their web domains; custom sites normalised).
+- Sites stay blocked until today's goal is met, unblock once met, and lock again on a new day.
+
+### Google linking (`lib/auth.ts`)
+- Only unexpired tokens issued by Google for this client id are accepted.
+- Only a scrambled account id is stored; name, email and photo never are.
+- One Google account links to one profile; unlinking removes it.
 
 ### Hard Mode timer (`lib/quiz.ts`)
 - Hard Mode is always timed, at 70% of the normal limit and never under 60 seconds.
@@ -187,6 +196,14 @@ Sign in as **maya** (PIN 1234) first. Reset data from Settings afterward if need
 - [x] Matching sets show a full preview, buy only missing items, and apply the whole look.
 - [x] Skin, hair, outfit and accent colours save and persist across reload.
 - [x] A parent can set a focus goal by minutes, coins or quizzes and choose apps/sites.
+- [ ] With the Focus Guard extension loaded: sign in as the child → the banner says Focus Guard is
+  active → a listed site (e.g. youtube.com) shows the “This site is paused” page → after meeting the
+  goal (and StudyPilot open), the site loads again.
+- [ ] With `VITE_GOOGLE_CLIENT_ID` set: Settings → link Google → sign out → “Sign in with Google”
+  opens the same account.
+- [x] Parent settings show linked children, focus-goal shortcuts and report delivery toggles.
+- [x] Teacher settings set assignment defaults and the student-notification choice.
+- [x] New assignments use the teacher’s default classroom, type, due offset and due time.
 - [x] The child sees the goal and blocked list but cannot edit them.
 - [x] StudyPilot social/reward routes show the focus-lock gate while the goal is incomplete.
 - [x] Completing the goal unlocks those routes for the rest of the day.
@@ -328,4 +345,4 @@ npm run build
 npm run preview
 ```
 
-Expected: 58 passing tests, TypeScript passes, Vite production build completes.
+Expected: 67 passing tests, TypeScript passes, Vite production build completes.

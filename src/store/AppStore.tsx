@@ -873,7 +873,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const subject = data.subjects.find((s) => s.name === classroom.subjectName) ?? data.subjects[0]
         const profilePrefs = prev.profiles.find((p) => p.id === sid)?.preferences.notifications
         const offsets = profilePrefs?.categories[category]?.offsets ?? [1440]
-        const canNotify = profilePrefs?.enabled !== false && profilePrefs?.categories.teacher?.enabled !== false
+        const canNotify = teacher?.teacherPrefs?.notifyStudents !== false && profilePrefs?.enabled !== false && profilePrefs?.categories.teacher?.enabled !== false
         students[sid] = {
           ...data,
           tasks: [

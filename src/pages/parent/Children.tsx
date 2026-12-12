@@ -22,7 +22,7 @@ export function ParentChildrenPage() {
   const linked = (activeProfile.linkedChildren ?? []).map((id) => state.profiles.find((p) => p.id === id && p.role === 'student')).filter(Boolean)
   const initial = params.get('child') ?? linked[0]?.id ?? ''
   const [childId, setChildId] = useState(initial)
-  const [tab, setTab] = useState<Tab>('overview')
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'focus' ? 'focus' : 'overview')
   const child = linked.find((p) => p?.id === childId) ?? linked[0]
   const data = child ? state.students[child.id] : null
   const summary = child && data ? buildParentSummary(child, data) : null
@@ -317,7 +317,15 @@ export function ParentChildrenPage() {
               <Button onClick={saveFocusGoal}><LockKeyhole size={13} /> Save focus goal</Button>
               {data.focusLock?.enabled ? <Button variant="ghost" onClick={() => setFocusLock(child.id, null)}>Remove goal</Button> : null}
             </div>
-            <p className="mt-3 text-[0.62rem] faint leading-relaxed">This is a web demonstration, so it can lock StudyPilot&apos;s social and reward areas while the goal is open. System-wide app or website blocking needs an installed device parental-control tool.</p>
+            <div className="mt-3 rounded-xl border p-3 text-[0.68rem] leading-relaxed" style={{ borderColor: 'var(--border)' }}>
+              <p className="font-semibold">How the goal is enforced</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 muted">
+                <li>Inside StudyPilot: Shop, Community, Leaderboard and Achievements stay locked until the goal is met.</li>
+                <li>In Chrome: with the <strong>StudyPilot Focus Guard</strong> extension installed on the child&apos;s browser, the websites above are blocked until the goal is met, then unblocked. They lock again the next day.</li>
+                <li>Phone and desktop apps can&apos;t be blocked from a browser — their websites are blocked instead. Use the device&apos;s parental controls for the apps themselves.</li>
+              </ul>
+              <p className="mt-1.5 faint">The extension picks up a new or changed goal the next time {child.displayName.split(' ')[0]} signs in to StudyPilot in that browser.</p>
+            </div>
           </Card>
 
           <Card className="card-pad">

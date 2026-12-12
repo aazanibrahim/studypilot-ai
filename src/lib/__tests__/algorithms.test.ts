@@ -652,3 +652,144 @@ describe('device-local sign-in', () => {
     expect(changePin(changed.accounts, 'aisha', '1111', '3333').error).toBe('Current PIN is wrong.')
   })
 })
+
+describe('role-specific settings', () => {
+  it('clamps teacher assignment defaults and keeps the notify choice', () => {
+    const state = seedAppState()
+    const teacher = state.profiles.find((p) => p.id === 'rivera')!
+    teacher.teacherPrefs = { ...teacher.teacherPrefs!, defaultDueDays: 99, notifyStudents: false }
+    const normalised = normaliseState(state)
+    const prefs = normalised.profiles.find((p) => p.id === 'rivera')!.teacherPrefs!
+    expect(prefs.defaultDueDays).toBe(30)
+    expect(prefs.notifyStudents).toBe(false)
+    expect(prefs.defaultDueTime).toBe('18:00')
+  })
+})
+
+describe('focus guard bridge', () => {
+  const lock = { enabled: true, metric: 'minutes' as const, amount: 30, blockedTargets: ['app:tiktok', 'site:youtube.com', 'site:x.com', 'site:https://www.Example.org/page'], setBy: 'Jordan Chen', updatedAt: now.toISOString() }
+
+  it('maps targets to websites the extension can block', async () => {
+    const { focusTargetDomains } = await import('../../data/focusTargets')
+    expect(focusTargetDomains(lock.blockedTargets)).toEqual(['tiktok.com', 'youtube.com', 'x.com', 'twitter.com', 'example.org'])
+    expect(focusTargetDomains(['site:not a domain'])).toEqual([])
+  })
+
+  it('blocks until today’s goal is met, then locks again on a new day', async () => {
+    const { buildFocusStatus, shouldBlock } = await import('../focusBridge')
+    const student = structuredClone(seedAppState().students.maya)
+    student.focusLock = lock
+    student.sessions = []
+    const pending = buildFocusStatus(student, 'Maya Chen', 'http://localhost:5173/', now)
+    expect(pending.enabled).toBe(true)
+    expect(pending.completedToday).toBe(false)
+    expect(shouldBlock(pending, dateKey(now))).toBe(true)
+
+    student.sessions = [{ ...seedAppState().students.maya.sessions[0], date: now.toISOString(), minutes: 30 }]
+    const done = buildFocusStatus(student, 'Maya Chen', 'http://localhost:5173/', now)
+    expect(done.completedToday).toBe(true)
+    expect(shouldBlock(done, dateKey(now))).toBe(false)
+    expect(shouldBlock(done, '2099-01-01')).toBe(true)
+
+    student.focusLock = undefined
+    expect(shouldBlock(buildFocusStatus(student, 'Maya Chen', '', now), dateKey(now))).toBe(false)
+  })
+})
+
+describe('google account linking', () => {
+  const clientId = 'test-client.apps.googleusercontent.com'
+  const token = (payload: Record<string, unknown>) => {
+    const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    return `${b64({ alg: 'RS256' })}.${b64(payload)}.signature`
+  }
+  const valid = { sub: '1234567890', aud: clientId, iss: 'https://accounts.google.com', exp: 2_000_000_000, name: 'Real Name', email: 'real@gmail.com', picture: 'https://x/p.png' }
+
+  it('accepts only tokens for this app that have not expired', async () => {
+    const { parseGoogleCredential } = await import('../auth')
+    const nowMs = 1_900_000_000_000
+    expect(parseGoogleCredential(token(valid), clientId, nowMs)).toEqual({ sub: '1234567890' })
+    expect(parseGoogleCredential(token({ ...valid, aud: 'other' }), clientId, nowMs)).toHaveProperty('error')
+    expect(parseGoogleCredential(token({ ...valid, iss: 'evil.example' }), clientId, nowMs)).toHaveProperty('error')
+    expect(parseGoogleCredential(token({ ...valid, exp: 1 }), clientId, nowMs)).toHaveProperty('error')
+    expect(parseGoogleCredential('not-a-token', clientId, nowMs)).toHaveProperty('error')
+  })
+
+  it('stores only a scrambled id and links one Google account to one profile', async () => {
+    const { createAccount, findByGoogle, googleIdHash, linkGoogle, unlinkGoogle } = await import('../auth')
+    const id = googleIdHash('1234567890')
+    expect(id).not.toContain('1234567890')
+    let accounts = [createAccount('maya', 'maya', '1234'), createAccount('leo', 'leo', '1234')]
+    const linked = linkGoogle(accounts, 'maya', id)
+    expect(linked.error).toBeNull()
+    accounts = linked.accounts
+    expect(JSON.stringify(accounts)).not.toMatch(/Real Name|real@gmail\.com|p\.png/)
+    expect(findByGoogle(accounts, id)?.username).toBe('maya')
+    expect(linkGoogle(accounts, 'leo', id).error).toMatch(/already linked/)
+    accounts = unlinkGoogle(accounts, 'maya')
+    expect(findByGoogle(accounts, id)).toBeUndefined()
+  })
+})
+
+describe('email linking and PIN reset (browser side)', () => {
+  it('links one verified email per account and signs in with it', async () => {
+    const { createAccount, linkEmail, unlinkEmail, verifySignIn, validateEmail } = await import('../auth')
+    expect(validateEmail('not-an-email')).not.toBeNull()
+    expect(validateEmail(' Maya@Example.com ')).toBeNull()
+    let accounts = [createAccount('maya', 'maya', '4821'), createAccount('leo', 'leo', '1234')]
+    const linked = linkEmail(accounts, 'maya', ' Maya@Example.com ', now)
+    expect(linked.error).toBeNull()
+    accounts = linked.accounts
+    expect(accounts[0].email).toBe('maya@example.com')
+    expect(accounts[0].emailVerifiedAt).toBe(now.toISOString())
+    expect(linkEmail(accounts, 'leo', 'maya@example.com').error).toMatch(/already linked/)
+    expect(verifySignIn(accounts, 'MAYA@example.com', '4821').result.ok).toBe(true)
+    expect(verifySignIn(accounts, 'nobody@example.com', '4821').result).toMatchObject({ ok: false, reason: 'unknown' })
+    accounts = unlinkEmail(accounts, 'maya')
+    expect(accounts[0].email).toBeUndefined()
+  })
+
+  it('resets a PIN only for a linked email and clears lockout', async () => {
+    const { createAccount, linkEmail, resetPinByEmail, verifySignIn, MAX_ATTEMPTS } = await import('../auth')
+    let accounts = linkEmail([createAccount('aisha', 'aisha', '1111')], 'aisha', 'aisha@example.com').accounts
+    for (let i = 0; i < MAX_ATTEMPTS; i++) accounts = verifySignIn(accounts, 'aisha', '0000').accounts
+    expect(resetPinByEmail(accounts, 'other@example.com', '2222').error).toMatch(/No account/)
+    expect(resetPinByEmail(accounts, 'aisha@example.com', '12').error).not.toBeNull()
+    const reset = resetPinByEmail(accounts, 'aisha@example.com', '2222')
+    expect(reset.error).toBeNull()
+    expect(verifySignIn(reset.accounts, 'aisha', '2222').result.ok).toBe(true)
+    expect(verifySignIn(reset.accounts, 'aisha', '1111').result.ok).toBe(false)
+  })
+})
+
+describe('email codes (server side, local mode)', () => {
+  it('sends a code, limits resends and wrong tries, and accepts it once', async () => {
+    // @ts-expect-error plain JavaScript server module
+    const mail = await import('../../../server/email.mjs')
+    mail._resetEmailState()
+    const t = 1_000_000
+    const [s1, r1] = await mail.sendCode({ email: 'Kid@Example.com', purpose: 'link' }, 'ip1', t)
+    expect(s1).toBe(200)
+    expect(r1).toMatchObject({ sent: false, mode: 'local' })
+    expect(r1.devCode).toMatch(/^\d{6}$/)
+    expect((await mail.sendCode({ email: 'kid@example.com', purpose: 'link' }, 'ip1', t + 1000))[0]).toBe(429)
+    expect((await mail.sendCode({ email: 'nope', purpose: 'link' }, 'ip1', t))[0]).toBe(400)
+    expect(mail.verifyCode({ email: 'kid@example.com', code: r1.devCode, purpose: 'reset' }, t)[0]).toBe(400)
+    const wrong = r1.devCode === '000000' ? '111111' : '000000'
+    expect(mail.verifyCode({ email: 'kid@example.com', code: wrong, purpose: 'link' }, t)[1].error).toMatch(/Wrong code/)
+    expect(mail.verifyCode({ email: 'kid@example.com', code: r1.devCode, purpose: 'link' }, t)).toEqual([200, { verified: true, email: 'kid@example.com' }])
+    expect(mail.verifyCode({ email: 'kid@example.com', code: r1.devCode, purpose: 'link' }, t)[0]).toBe(400)
+  })
+
+  it('expires codes after 10 minutes and locks after 5 wrong tries', async () => {
+    // @ts-expect-error plain JavaScript server module
+    const mail = await import('../../../server/email.mjs')
+    mail._resetEmailState()
+    const t = 5_000_000
+    const [, a] = await mail.sendCode({ email: 'a@example.com', purpose: 'reset' }, 'ip2', t)
+    expect(mail.verifyCode({ email: 'a@example.com', code: a.devCode, purpose: 'reset' }, t + 10 * 60_000 + 1)[1].error).toMatch(/expired/)
+    const [, b] = await mail.sendCode({ email: 'b@example.com', purpose: 'reset' }, 'ip2', t)
+    const wrong = b.devCode === '000000' ? '111111' : '000000'
+    for (let i = 0; i < 5; i++) mail.verifyCode({ email: 'b@example.com', code: wrong, purpose: 'reset' }, t)
+    expect(mail.verifyCode({ email: 'b@example.com', code: b.devCode, purpose: 'reset' }, t)[0]).toBe(400)
+  })
+})

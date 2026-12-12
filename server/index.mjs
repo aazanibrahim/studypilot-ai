@@ -14,6 +14,7 @@
  * verified engine. The server does not pretend AI is configured.
  */
 import { createServer } from 'node:http'
+import { EMAIL_CONFIGURED, emailHealth, sendCode, verifyCode } from './email.mjs'
 
 const PORT = Number(process.env.PORT || 8787)
 const API_KEY = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
@@ -96,6 +97,20 @@ const server = createServer(async (req, res) => {
     return json(res, 200, { configured: Boolean(API_KEY), model: API_KEY ? MODEL : null, mode: 'server-proxy', live: Boolean(API_KEY) })
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/email/health') {
+    return json(res, 200, emailHealth())
+  }
+
+  if (req.method === 'POST' && (url.pathname === '/api/email/send-code' || url.pathname === '/api/email/verify')) {
+    try {
+      const body = await readJson(req)
+      const [status, payload] = url.pathname.endsWith('send-code') ? await sendCode(body, ip) : verifyCode(body)
+      return json(res, status, payload)
+    } catch {
+      return json(res, 400, { error: 'Invalid request.' })
+    }
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/ai/chat') {
     if (!API_KEY) {
       return json(res, 503, { error: 'Live AI is not configured on this server. The app will use the offline verified engine.' })
@@ -146,4 +161,5 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`StudyPilot AI proxy listening on http://127.0.0.1:${PORT}`)
   console.log(API_KEY ? `Live mode configured with ${MODEL}. The key is never sent to the browser.` : 'No AI_API_KEY configured — /api/ai/health reports live mode as disabled.')
+  console.log(EMAIL_CONFIGURED ? 'Email codes: sending through SMTP.' : 'Email codes: local mode (no SMTP_USER/SMTP_PASS) — codes are printed here instead of emailed.')
 })

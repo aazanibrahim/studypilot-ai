@@ -4,6 +4,14 @@ import {
   changePin as changePinPure,
   createAccount,
   findAccount,
+  findByGoogle,
+  googleIdHash,
+  linkGoogle as linkGooglePure,
+  parseGoogleCredential,
+  unlinkGoogle as unlinkGooglePure,
+  linkEmail as linkEmailPure,
+  unlinkEmail as unlinkEmailPure,
+  resetPinByEmail,
   loadAccounts,
   loadSession,
   saveAccounts,
@@ -21,7 +29,12 @@ export interface PublicAccount {
   profileId: string
   username: string
   demo: boolean
+  googleLinked: boolean
+  email?: string
 }
+
+/** Set VITE_GOOGLE_CLIENT_ID in .env.local to turn on "Sign in with Google". */
+export const GOOGLE_CLIENT_ID: string = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim()
 
 interface AuthContextValue {
   session: Session | null
@@ -36,6 +49,16 @@ interface AuthContextValue {
   signOut: () => void
   changePin: (currentPin: string, nextPin: string) => string | null
   usernameFor: (profileId: string) => string | undefined
+  /** Signs in with a Google ID token. Returns an error message or null. */
+  signInWithGoogle: (credential: string) => string | null
+  /** Links the signed-in account to a Google account. Returns an error message or null. */
+  linkGoogle: (credential: string) => string | null
+  unlinkGoogle: () => void
+  /** Records a verified email on the signed-in account. Call only after the code was verified. */
+  linkEmail: (email: string) => string | null
+  unlinkEmail: () => void
+  /** Sets a new PIN for the account with this verified email and signs in. Call only after the code was verified. */
+  resetPinWithEmail: (email: string, nextPin: string) => string | null
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -130,9 +153,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error
   }, [session, persistAccounts])
 
+  const signInWithGoogle = useCallback((credential: string): string | null => {
+    const parsed = parseGoogleCredential(credential, GOOGLE_CLIENT_ID)
+    if ('error' in parsed) return parsed.error
+    const account = findByGoogle(loadAccounts(), googleIdHash(parsed.sub))
+    if (!account) return 'No StudyPilot account is linked to this Google account yet. Sign in with your username and PIN, then link Google in Settings.'
+    if (!state.profiles.some((p) => p.id === account.profileId)) return 'This account’s study data is no longer on this device.'
+    startSession(account)
+    toast(`Signed in with Google as @${account.username}.`, 'success')
+    return null
+  }, [startSession, state.profiles])
+
+  const linkGoogle = useCallback((credential: string): string | null => {
+    if (!session) return 'Sign in first.'
+    const parsed = parseGoogleCredential(credential, GOOGLE_CLIENT_ID)
+    if ('error' in parsed) return parsed.error
+    const { accounts: next, error } = linkGooglePure(loadAccounts(), session.profileId, googleIdHash(parsed.sub))
+    if (error) return error
+    persistAccounts(next)
+    toast('Google account linked. Only a scrambled Google id was saved.', 'success')
+    return null
+  }, [session, persistAccounts])
+
+  const unlinkGoogle = useCallback(() => {
+    if (!session) return
+    persistAccounts(unlinkGooglePure(loadAccounts(), session.profileId))
+    toast('Google account unlinked.', 'info')
+  }, [session, persistAccounts])
+
+  const linkEmail = useCallback((email: string): string | null => {
+    if (!session) return 'Sign in first.'
+    const { accounts: next, error } = linkEmailPure(loadAccounts(), session.profileId, email)
+    if (error) return error
+    persistAccounts(next)
+    toast('Email verified and linked. You can sign in with it and reset your PIN.', 'success')
+    return null
+  }, [session, persistAccounts])
+
+  const unlinkEmail = useCallback(() => {
+    if (!session) return
+    persistAccounts(unlinkEmailPure(loadAccounts(), session.profileId))
+    toast('Email removed from this account.', 'info')
+  }, [session, persistAccounts])
+
+  const resetPinWithEmail = useCallback((email: string, nextPin: string): string | null => {
+    const { accounts: next, account, error } = resetPinByEmail(loadAccounts(), email, nextPin)
+    if (error || !account) return error ?? 'PIN could not be reset.'
+    if (!state.profiles.some((p) => p.id === account.profileId)) return 'This account’s study data is no longer on this device.'
+    persistAccounts(next)
+    startSession(account)
+    toast(`PIN reset. Signed in as @${account.username}.`, 'success')
+    return null
+  }, [persistAccounts, startSession, state.profiles])
+
   const value = useMemo<AuthContextValue>(() => ({
     session,
-    accounts: accounts.map((a) => ({ profileId: a.profileId, username: a.username, demo: Boolean(a.demo) })),
+    accounts: accounts.map((a) => ({ profileId: a.profileId, username: a.username, demo: Boolean(a.demo), googleLinked: Boolean(a.googleId), email: a.email })),
     signingUp,
     startSignUp: () => setSigningUp(true),
     cancelSignUp: () => setSigningUp(false),
@@ -141,7 +217,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     changePin,
     usernameFor: (profileId: string) => accounts.find((a) => a.profileId === profileId)?.username,
-  }), [session, accounts, signingUp, signIn, register, signOut, changePin])
+    signInWithGoogle,
+    linkGoogle,
+    unlinkGoogle,
+    linkEmail,
+    unlinkEmail,
+    resetPinWithEmail,
+  }), [session, accounts, signingUp, signIn, register, signOut, changePin, signInWithGoogle, linkGoogle, unlinkGoogle, linkEmail, unlinkEmail, resetPinWithEmail])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

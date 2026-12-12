@@ -10,6 +10,7 @@ import { TeacherDashboard } from './pages/teacher/Dashboard'
 import { ParentDashboard } from './pages/parent/Dashboard'
 import { PopQuizHost, ToastHost, CelebrationHost } from './components/overlays'
 import { FocusLockGate } from './components/FocusLock'
+import { FocusBridge } from './components/FocusBridge'
 import { resolvePack } from './data/themes'
 import { gradeToStage, withAlpha } from './lib/utils'
 import { Card } from './components/ui'
@@ -235,7 +236,7 @@ function Root() {
       <AuthenticatedApp />
       <ToastHost />
       <CelebrationHost />
-      <SignedInOnly><PopQuizHost /></SignedInOnly>
+      <SignedInOnly><PopQuizHost /><FocusBridge /></SignedInOnly>
     </>
   )
 }

@@ -43,6 +43,15 @@ function normaliseProfile(p: Profile, index: number): Profile {
     createdAt: p.createdAt || new Date().toISOString(),
     mode: p.mode ?? 'demo',
     reportPrefs: p.reportPrefs ?? (role === 'parent' ? { weekly: true, monthly: true, includeGrades: true, includeQuizzes: true, includeStudyTime: true, includeRecommendations: true } : undefined),
+    teacherPrefs: role === 'teacher'
+      ? {
+          defaultClassroomId: p.teacherPrefs?.defaultClassroomId || 'class_8b',
+          defaultAssignmentType: p.teacherPrefs?.defaultAssignmentType ?? 'homework',
+          defaultDueDays: Number.isFinite(p.teacherPrefs?.defaultDueDays) ? Math.max(0, Math.min(30, p.teacherPrefs!.defaultDueDays)) : 3,
+          defaultDueTime: p.teacherPrefs?.defaultDueTime || '18:00',
+          notifyStudents: p.teacherPrefs?.notifyStudents !== false,
+        }
+      : p.teacherPrefs,
     preferences: {
       appearance,
       dashboard: deepMerge({ widgets, navStyle: 'sidebar', defaultPage: '/', showConfetti: true, dense: false }, p.preferences?.dashboard ?? {}),

@@ -33,6 +33,11 @@ export interface Account {
   pinHash: string
   createdAt: string
   demo?: boolean
+  /** Scrambled Google account id (see googleIdHash). No name, email or photo is ever stored. */
+  googleId?: string
+  /** Email the user proved they own with a code. Stored only in this browser. */
+  email?: string
+  emailVerifiedAt?: string
   failedAttempts: number
   lockedUntil: number | null
 }
@@ -183,15 +188,17 @@ export function withDemoAccounts(accounts: Account[], profileIds: string[]): Acc
   return next
 }
 
+/** Finds an account by username, or by verified email when the input contains "@". */
 export function findAccount(accounts: Account[], username: string): Account | undefined {
   const name = normaliseUsername(username)
+  if (name.includes('@')) return accounts.find((a) => a.email === normaliseEmail(name))
   return accounts.find((a) => a.username === name)
 }
 
 export function verifySignIn(accounts: Account[], username: string, pin: string, now = Date.now()): { accounts: Account[]; result: SignInResult } {
   const account = findAccount(accounts, username)
   if (!account) {
-    return { accounts, result: { ok: false, reason: 'unknown', message: 'No account with that username on this device.' } }
+    return { accounts, result: { ok: false, reason: 'unknown', message: username.includes('@') ? 'No account on this device has that email linked.' : 'No account with that username on this device.' } }
   }
   if (account.lockedUntil && account.lockedUntil > now) {
     const retryInMs = account.lockedUntil - now
@@ -205,7 +212,7 @@ export function verifySignIn(accounts: Account[], username: string, pin: string,
     return {
       accounts: accounts.map((a) => (a.username === account.username ? updated : a)),
       result: locked
-        ? { ok: false, reason: 'locked', message: `Too many wrong PINs. Try again in ${LOCK_MS / 1000} s.`, retryInMs: LOCK_MS }
+        ? { ok: false as const, reason: 'locked' as const, message: `Too many wrong PINs. Try again in ${LOCK_MS / 1000} s.`, retryInMs: LOCK_MS }
         : { ok: false, reason: 'wrong-pin', message: `Wrong PIN. ${remaining} ${remaining === 1 ? 'try' : 'tries'} left.` },
     }
   }
@@ -222,4 +229,110 @@ export function changePin(accounts: Account[], profileId: string, currentPin: st
   const salt = randomSalt()
   const updated: Account = { ...account, salt, pinHash: hashPin(nextPin, salt), demo: false, failedAttempts: 0, lockedUntil: null }
   return { accounts: accounts.map((a) => (a.profileId === profileId ? updated : a)), error: null }
+}
+
+// ── Google account linking ───────────────────────────────────────────────────
+// Google Identity Services gives the browser a signed ID token (a JWT). We read only its
+// "sub" (Google's permanent, anonymous account number), check it was issued for this app and
+// is not expired, scramble it, and throw the rest — including name, email and photo — away.
+// Limit: without a server the token's signature is not verified, which matches the
+// device-local trust level of PIN sign-in.
+
+export const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
+
+function decodeBase64Url(part: string): string {
+  const base64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')
+  const binary = atob(base64)
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
+export function parseGoogleCredential(token: string, clientId: string, nowMs = Date.now()): { sub: string } | { error: string } {
+  const parts = token.split('.')
+  if (parts.length !== 3) return { error: 'Google sign-in returned an unreadable answer.' }
+  let payload: { sub?: unknown; aud?: unknown; iss?: unknown; exp?: unknown }
+  try {
+    payload = JSON.parse(decodeBase64Url(parts[1]))
+  } catch {
+    return { error: 'Google sign-in returned an unreadable answer.' }
+  }
+  if (typeof payload.sub !== 'string' || !payload.sub) return { error: 'Google did not return an account id.' }
+  if (payload.aud !== clientId) return { error: 'This Google sign-in was made for a different app.' }
+  if (typeof payload.iss !== 'string' || !GOOGLE_ISSUERS.includes(payload.iss)) return { error: 'This sign-in did not come from Google.' }
+  if (typeof payload.exp !== 'number' || payload.exp * 1000 < nowMs) return { error: 'Google sign-in expired. Try again.' }
+  return { sub: payload.sub }
+}
+
+export function googleIdHash(sub: string): string {
+  return sha256Hex(`studypilot-google:${sub}`)
+}
+
+export function findByGoogle(accounts: Account[], googleId: string): Account | undefined {
+  return accounts.find((a) => a.googleId === googleId)
+}
+
+export function linkGoogle(accounts: Account[], profileId: string, googleId: string): { accounts: Account[]; error: string | null } {
+  const owner = findByGoogle(accounts, googleId)
+  if (owner && owner.profileId !== profileId) return { accounts, error: `That Google account is already linked to @${owner.username}.` }
+  if (!accounts.some((a) => a.profileId === profileId)) return { accounts, error: 'This profile has no account yet.' }
+  return { accounts: accounts.map((a) => (a.profileId === profileId ? { ...a, googleId } : a)), error: null }
+}
+
+export function unlinkGoogle(accounts: Account[], profileId: string): Account[] {
+  return accounts.map((a) => {
+    if (a.profileId !== profileId) return a
+    const { googleId: _removed, ...rest } = a
+    return rest
+  })
+}
+
+// ── Email linking & PIN reset ────────────────────────────────────────────────
+// The StudyPilot server (server/email.mjs) emails a 6-digit code; once the code is verified the
+// browser records the email on the account. The email is never sent anywhere else.
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i
+
+export function normaliseEmail(raw: string): string {
+  return raw.trim().toLowerCase()
+}
+
+export function validateEmail(raw: string): string | null {
+  return EMAIL_RE.test(normaliseEmail(raw)) ? null : 'Enter a valid email address.'
+}
+
+export function findByEmail(accounts: Account[], email: string): Account | undefined {
+  const normalised = normaliseEmail(email)
+  return accounts.find((a) => a.email === normalised)
+}
+
+export function linkEmail(accounts: Account[], profileId: string, email: string, now = new Date()): { accounts: Account[]; error: string | null } {
+  const emailError = validateEmail(email)
+  if (emailError) return { accounts, error: emailError }
+  const normalised = normaliseEmail(email)
+  const owner = findByEmail(accounts, normalised)
+  if (owner && owner.profileId !== profileId) return { accounts, error: `That email is already linked to @${owner.username}.` }
+  if (!accounts.some((a) => a.profileId === profileId)) return { accounts, error: 'This profile has no account yet.' }
+  return {
+    accounts: accounts.map((a) => (a.profileId === profileId ? { ...a, email: normalised, emailVerifiedAt: now.toISOString() } : a)),
+    error: null,
+  }
+}
+
+export function unlinkEmail(accounts: Account[], profileId: string): Account[] {
+  return accounts.map((a) => {
+    if (a.profileId !== profileId) return a
+    const { email: _email, emailVerifiedAt: _at, ...rest } = a
+    return rest
+  })
+}
+
+/** Sets a new PIN after the owner proved access to the linked email. Clears any lockout. */
+export function resetPinByEmail(accounts: Account[], email: string, nextPin: string): { accounts: Account[]; account: Account | null; error: string | null } {
+  const account = findByEmail(accounts, email)
+  if (!account) return { accounts, account: null, error: 'No account on this device has that email linked.' }
+  const pinError = validatePin(nextPin)
+  if (pinError) return { accounts, account: null, error: pinError }
+  const salt = randomSalt()
+  const updated: Account = { ...account, salt, pinHash: hashPin(nextPin, salt), demo: false, failedAttempts: 0, lockedUntil: null }
+  return { accounts: accounts.map((a) => (a.profileId === account.profileId ? updated : a)), account: updated, error: null }
 }

@@ -21,11 +21,11 @@ export function TeacherAssignmentsPage() {
   const [filter, setFilter] = useState<Filter>('active')
   const [classFilter, setClassFilter] = useState(params.get('class') ?? 'all')
   const [draft, setDraft] = useState({
-    classroomId: params.get('class') ?? classrooms[0]?.id ?? '',
+    classroomId: params.get('class') ?? activeProfile.teacherPrefs?.defaultClassroomId ?? classrooms[0]?.id ?? '',
     title: '',
-    type: 'homework' as Task['type'],
-    dueDate: addDays(new Date(), 3).toISOString().slice(0, 10),
-    dueTime: '18:00',
+    type: (activeProfile.teacherPrefs?.defaultAssignmentType ?? 'homework') as Task['type'],
+    dueDate: addDays(new Date(), activeProfile.teacherPrefs?.defaultDueDays ?? 3).toISOString().slice(0, 10),
+    dueTime: activeProfile.teacherPrefs?.defaultDueTime ?? '18:00',
     instructions: '',
   })
 
