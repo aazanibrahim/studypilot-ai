@@ -50,7 +50,7 @@ npm run dev          # development server (offline AI unless proxy running)
 npm run dev:live     # local Ollama AI proxy + frontend together
 npm run build        # TypeScript check + production build
 npm run preview      # preview the production build
-npm test             # 67 automated tests (algorithms, sign-in, focus guard, Google + email linking)
+npm test             # 70 automated tests (algorithms, sign-in, focus guard, Google + email linking)
 npm run server       # optional secure live-AI proxy (port 8787)
 ```
 
@@ -203,8 +203,8 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
 - **Google sign-in:** optional and off until `VITE_GOOGLE_CLIENT_ID` is set. It is for linking an
   existing account, not creating one. Without a server the Google token's signature is not
   verified, so it is as trustworthy as the device-local PIN, no more.
-- **Sign-in:** accounts and PINs exist only in this browser. There is no server, password reset
-  or cross-device login. A 4–6 digit PIN stops casual access on a shared device; it is not strong
+- **Sign-in:** accounts and PINs exist only in this browser. There is no account server or
+  cross-device login; a PIN can be reset only through an email linked with a verified code. A 4–6 digit PIN stops casual access on a shared device; it is not strong
   security.
 - **Multiplayer:** this is a single-browser demonstration. There is no real cross-device
   multiplayer accounts system. The leaderboard and community use stored fictional profiles.

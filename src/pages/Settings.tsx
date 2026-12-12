@@ -29,12 +29,12 @@ const CATEGORIES: { id: Section; label: string; icon: typeof Palette; keywords: 
   { id: 'parent', label: 'Parent controls', icon: Users, keywords: 'children reports weekly monthly grades quizzes study time suggestions focus goal blocked apps websites', roles: ['parent'] },
   { id: 'teacher', label: 'Teacher settings', icon: GraduationCap, keywords: 'classroom assignment homework test exam due date time notify students publish defaults', roles: ['teacher'] },
   { id: 'study', label: 'Study preferences', icon: BookOpen, keywords: 'grade goal hours days subjects learning difficulty quiz questions time grading boundaries date week language focus break' },
-  { id: 'ai', label: 'AI preferences', icon: BrainCircuit, keywords: 'explanation tone detail recommendation adaptive weak question types planning' },
+  { id: 'ai', label: 'AI preferences', icon: BrainCircuit, keywords: 'explanation tone detail recommendation adaptive weak question types planning', roles: ['student'] },
   { id: 'notifications', label: 'Notifications', icon: Bell, keywords: 'reminders quiet hours dnd sound volume desktop homework exam revision browser push' },
   { id: 'popquiz', label: 'Pop quizzes', icon: Zap, keywords: 'pop quiz frequency weak topics schedule random sound animation preview', roles: ['student'] },
   { id: 'privacy', label: 'Community & privacy', icon: ShieldCheck, keywords: 'leaderboard community anonymous visibility stats xp streak achievements', roles: ['student'] },
-  { id: 'focus', label: 'Focus mode', icon: Timer, keywords: 'pomodoro timer break ambient rain ocean forest background immersive' },
-  { id: 'gamification', label: 'Gamification', icon: Sparkles, keywords: 'xp achievements challenges animations celebrate' },
+  { id: 'focus', label: 'Focus mode', icon: Timer, keywords: 'pomodoro timer break ambient rain ocean forest background immersive', roles: ['student'] },
+  { id: 'gamification', label: 'Gamification', icon: Sparkles, keywords: 'xp achievements challenges animations celebrate', roles: ['student'] },
   { id: 'data', label: 'Data management', icon: Database, keywords: 'export import backup reset clear history demo data themes settings' },
 ]
 
@@ -117,7 +117,10 @@ export function SettingsPage() {
   const resolved = appearance.mode === 'system' ? (systemDark ? 'dark' : 'light') : appearance.mode
   const tokens = appearance[themeEditor]
   const warnings = themeWarnings(tokens)
-  const roleCategories = CATEGORIES.filter((c) => !c.roles || c.roles.includes(activeProfile.role))
+  const isStudent = activeProfile.role === 'student'
+  const roleCategories = CATEGORIES
+    .filter((c) => !c.roles || c.roles.includes(activeProfile.role))
+    .map((c) => (c.id === 'study' && !isStudent ? { ...c, label: 'Language & formats', keywords: 'grading date time format week language' } : c))
   const filteredCategories = roleCategories.filter((c) => !query || c.label.toLowerCase().includes(query.toLowerCase()) || c.keywords.includes(query.toLowerCase()))
   const defaultWidgetPrefs = defaultWidgets(activeProfile.role, activeProfile.gradeLevel)
   const navItems = [...navFor(activeProfile.role, activeProfile.gradeLevel, 0).primary, ...navFor(activeProfile.role, activeProfile.gradeLevel, 0).secondary]
@@ -351,6 +354,7 @@ export function SettingsPage() {
                 </div>
               </Card>
               <ChangePinCard />
+              <DeleteAccountCard />
               <Card className="card-pad">
                 <SectionHeader title="Role experiences" description="Each profile has genuinely separate navigation, widgets and settings" icon={<Gauge size={16} />} />
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -689,6 +693,7 @@ export function SettingsPage() {
 
           {section === 'study' ? (
             <>
+              {isStudent ? <>
               <Card className="card-pad">
                 <SectionHeader title="Daily rhythm" description="The plan fits inside the time you actually have" icon={<Clock3 size={16} />} />
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -753,6 +758,7 @@ export function SettingsPage() {
                   <Toggle checked={study.quizTimed} onChange={(v) => updatePrefs('study', { quizTimed: v })} label="Timer on by default" description="You can turn it off per quiz." />
                 </div>
               </Card>
+              </> : null}
 
               <Card className="card-pad">
                 <SectionHeader title="Grading & formats" description="Affects grade tracker labels and calendar layouts" icon={<Gauge size={16} />} />
@@ -769,7 +775,9 @@ export function SettingsPage() {
                 {activeProfile.role === 'student' ? <div className="mt-4"><Field label="Grade level"><Select value={activeProfile.gradeLevel ?? 8} onChange={(e) => setGradeLevel(Number(e.target.value))}>{Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>Grade {g}</option>)}</Select></Field></div> : null}
               </Card>
 
-              <ResetRow label="Reset all study preferences?" description="Goals, hours, quiz defaults, grading and learning preferences for this profile return to defaults." onReset={() => resetCategory('study')} />
+              {isStudent
+                ? <ResetRow label="Reset all study preferences?" description="Goals, hours, quiz defaults, grading and learning preferences for this profile return to defaults." onReset={() => resetCategory('study')} />
+                : <ResetRow label="Reset language & formats?" description="Grading system, date and time formats, week start and language return to defaults." onReset={() => resetCategory('study')} />}
             </>
           ) : null}
 
@@ -828,7 +836,7 @@ export function SettingsPage() {
                 </div>
               </Card>
 
-              <Card className="card-pad">
+              {isStudent ? <Card className="card-pad">
                 <SectionHeader title="Reminder categories" description="Choose multiple default offsets. New tasks inherit these; existing tasks keep their own reminders." icon={<Bell size={16} />} />
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {(Object.keys(CATEGORY_LABELS) as NotificationCategory[]).map((category) => {
@@ -846,7 +854,9 @@ export function SettingsPage() {
                     )
                   })}
                 </div>
-              </Card>
+              </Card> : (
+                <p className="text-[0.68rem] faint">Homework, test and revision reminders belong to student accounts. {activeProfile.role === 'teacher' ? 'Choose whether new assignments notify students in Teacher settings.' : 'Choose what family reports include in Parent controls.'}</p>
+              )}
 
               <div className="rounded-xl border p-3 text-[0.68rem] faint leading-relaxed" style={{ borderColor: 'var(--border)' }}>
                 <strong style={{ color: 'var(--text-muted)' }}>Background reminders require extra infrastructure.</strong> StudyPilot schedules reminders in the browser and fires them while the page is open. Notifications after the browser is completely closed need a service worker plus a push service (or native app). This hackathon build does not claim that capability.
@@ -1125,6 +1135,46 @@ function ResetRow({ label, description, onReset }: { label: string; description:
 
 function GripIcon() {
   return <span className="grid grid-cols-2 gap-0.5 px-1" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="h-0.5 w-0.5 rounded-full" style={{ background: 'var(--text-faint)' }} />)}</span>
+}
+
+function DeleteAccountCard() {
+  const { session, accounts, deleteAccount } = useAuth()
+  const { state } = useApp()
+  const [open, setOpen] = useState(false)
+  const [pin, setPin] = useState('')
+  const [typed, setTyped] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  if (!session) return null
+  const onlyOne = state.profiles.length <= 1
+  const account = accounts.find((a) => a.profileId === session.profileId)
+  const close = () => { setOpen(false); setPin(''); setTyped(''); setError(null) }
+  const confirm = (e: React.FormEvent) => {
+    e.preventDefault()
+    const message = deleteAccount(pin)
+    if (message) { setError(message); setPin('') }
+  }
+  return (
+    <Card className="card-pad">
+      <SectionHeader title="Delete account" description="Removes this account and its study data from this device" icon={<Trash2 size={16} />} />
+      <p className="mt-2 text-[0.7rem] muted leading-relaxed">Deletes @{session.username}, its PIN, any linked email or Google account, and all of this profile’s subjects, work, notes, quizzes, grades and settings. Other accounts on this device are not touched. This cannot be undone — export a backup in Data management first if you might want it back.</p>
+      {account?.demo ? <p className="mt-1 text-[0.65rem] faint">This is a demo account. Settings → Data management → Reset demonstration data brings demo accounts back.</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button variant="danger" size="sm" disabled={onlyOne} onClick={() => setOpen(true)}><Trash2 size={12} /> Delete this account</Button>
+        {onlyOne ? <span className="text-[0.65rem] faint">This is the only account on this device. Create another account first.</span> : null}
+      </div>
+      <Modal open={open} onClose={close} title={`Delete @${session.username}?`} description="This permanently removes the account and its study data from this browser. It cannot be undone." size="sm">
+        <form className="space-y-3" onSubmit={confirm}>
+          <Field label={`Type ${session.username} to confirm`}><Input value={typed} onChange={(e) => setTyped(e.target.value.trim().toLowerCase())} autoComplete="off" autoFocus /></Field>
+          <Field label="Your PIN"><Input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="current-password" /></Field>
+          {error ? <p className="text-xs" style={{ color: 'var(--accent)' }}>{error}</p> : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
+            <Button type="submit" variant="danger" disabled={typed !== session.username || pin.length < 4}><Trash2 size={13} /> Delete forever</Button>
+          </div>
+        </form>
+      </Modal>
+    </Card>
+  )
 }
 
 function ChangePinCard() {

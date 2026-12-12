@@ -32,6 +32,7 @@ import { dueReminders, reminderNotification, withinQuietHours } from '../lib/rem
 import { studyStreak } from '../lib/priority'
 import { uid, dateKey, monthKey } from '../lib/utils'
 import { getTopicsForSubject } from '../data/questions'
+import { removeProfile } from '../lib/profiles'
 import { focusTargetLabel } from '../data/focusTargets'
 
 export interface ToastMessage {
@@ -125,6 +126,8 @@ interface StoreContextValue {
   /** Marks onboarding as done without changing the active profile (used after sign-in). */
   finishOnboarding: () => void
   resetDemoData: () => void
+  /** Removes a profile and its study data. Returns an error message or null. */
+  deleteProfile: (profileId: string) => string | null
   clearStudyHistory: () => void
   importState: (raw: string) => void
   exportState: () => string
@@ -1089,6 +1092,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast('Demonstration data restored to its original state.', 'success')
   }, [])
 
+  const deleteProfile = useCallback((profileId: string): string | null => {
+    const { state: next, error } = removeProfile(stateRef.current, profileId)
+    if (error) return error
+    setState(next)
+    return null
+  }, [])
+
   const clearStudyHistory = useCallback(() => {
     setState((prev) => {
       const sid = prev.activeProfileId
@@ -1252,6 +1262,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     skipOnboarding,
     finishOnboarding,
     resetDemoData,
+    deleteProfile,
     clearStudyHistory,
     importState,
     exportState,

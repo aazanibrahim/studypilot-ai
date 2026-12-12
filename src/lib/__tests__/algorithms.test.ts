@@ -793,3 +793,36 @@ describe('email codes (server side, local mode)', () => {
     expect(mail.verifyCode({ email: 'b@example.com', code: b.devCode, purpose: 'reset' }, t)[0]).toBe(400)
   })
 })
+
+describe('deleting an account', () => {
+  it('removes the profile, its study data and every link to it', async () => {
+    const { removeProfile } = await import('../profiles')
+    const seeded = seedAppState()
+    const base = { ...seeded, activeProfileId: 'maya', history: [{ month: '2026-11', entries: [{ studentId: 'maya', name: 'Maya', avatar: 'fox', gradeLevel: 8, className: '8B', quizzes: 5, accuracy: 90 }] }] }
+    const { state, error } = removeProfile(base, 'maya')
+    expect(error).toBeNull()
+    expect(state.profiles.some((p) => p.id === 'maya')).toBe(false)
+    expect(state.students.maya).toBeUndefined()
+    expect(state.activeProfileId).not.toBe('maya')
+    expect(state.profiles.some((p) => p.id === state.activeProfileId)).toBe(true)
+    expect(state.classrooms.every((c) => !c.studentIds.includes('maya'))).toBe(true)
+    expect(state.profiles.every((p) => !(p.linkedChildren ?? []).includes('maya'))).toBe(true)
+    expect(state.history[0].entries).toHaveLength(0)
+    // Other accounts keep their data.
+    expect(state.students.leo).toBe(base.students.leo)
+  })
+
+  it('refuses to delete the last profile or an unknown one', async () => {
+    const { removeProfile } = await import('../profiles')
+    const seeded = seedAppState()
+    const single = { ...seeded, profiles: seeded.profiles.filter((p) => p.id === 'maya'), activeProfileId: 'maya' }
+    expect(removeProfile(single, 'maya').error).toMatch(/only account/)
+    expect(removeProfile(seeded, 'nobody').error).toMatch(/no longer exists/)
+  })
+
+  it('does not bring a deleted demo account back', async () => {
+    const { withDemoAccounts } = await import('../auth')
+    const remaining = seedAppState().profiles.map((p) => p.id).filter((id) => id !== 'maya')
+    expect(withDemoAccounts([], remaining).some((a) => a.username === 'maya')).toBe(false)
+  })
+})

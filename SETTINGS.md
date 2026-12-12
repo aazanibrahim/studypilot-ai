@@ -8,6 +8,20 @@ Open **Settings** from the sidebar. Search the settings categories by words such
 `theme`, `quiz`, `reminder`, `privacy` or `focus`.
 Most changes apply immediately; destructive reset actions ask for confirmation.
 
+### Which categories each role sees
+
+| Role | Categories |
+| --- | --- |
+| Student | Account, Appearance, Dashboard, Study preferences, AI preferences, Notifications, Pop quizzes, Community & privacy, Focus mode, Gamification, Data |
+| Teacher | Account, Appearance, Dashboard, **Teacher settings** (assignment defaults, notify students, classrooms), Language & formats, Notifications, Data |
+| Parent | Account, Appearance, Dashboard, **Parent controls** (linked children, focus goals, report contents), Language & formats, Notifications, Data |
+
+Teachers and parents do not study in the app, so study goals, quiz defaults, AI tutoring, focus timer,
+pop quizzes, leaderboard privacy and gamification are hidden for them. Their "Language & formats"
+keeps the grading system, date/time formats, week start and language; their Notifications keep the
+master switch, Do Not Disturb, sound, quiet hours and desktop pop-ups but not the homework/test
+reminder categories, which belong to student tasks.
+
 ---
 
 ## Account & profile
@@ -17,6 +31,10 @@ Most changes apply immediately; destructive reset actions ask for confirmation.
   widgets and learning difficulty. Academic data is preserved.
 - Teacher/classroom and parent/child context is available from their own pages.
 - **Sign-in & PIN:** shows the signed-in username and lets the user change their PIN.
+- **Delete account:** removes the signed-in account, its PIN, linked email/Google and all of that
+  profile’s study data from this browser. It asks the user to type the username and enter the PIN,
+  is refused for the last account on the device, and cannot be undone (export a backup first).
+  Reset demonstration data brings deleted demo accounts back.
 - The avatar menu switches accounts (asks for the other account's PIN) and signs out.
 
 ## Appearance & themes

@@ -59,12 +59,14 @@ interface AuthContextValue {
   unlinkEmail: () => void
   /** Sets a new PIN for the account with this verified email and signs in. Call only after the code was verified. */
   resetPinWithEmail: (email: string, nextPin: string) => string | null
+  /** Deletes the signed-in account and its study data after checking its PIN. Returns an error message or null. */
+  deleteAccount: (pin: string) => string | null
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { state, setActiveProfile, finishOnboarding } = useApp()
+  const { state, setActiveProfile, finishOnboarding, deleteProfile } = useApp()
   const profileIds = state.profiles.map((p) => p.id).join('|')
   const [accounts, setAccounts] = useState<Account[]>(() => {
     const seeded = withDemoAccounts(loadAccounts(), state.profiles.map((p) => p.id))
@@ -206,6 +208,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null
   }, [persistAccounts, startSession, state.profiles])
 
+  const deleteAccount = useCallback((pin: string): string | null => {
+    if (!session) return 'Sign in first.'
+    const stored = loadAccounts()
+    const { accounts: checked, result } = verifySignIn(stored, session.username, pin)
+    if (!result.ok) {
+      persistAccounts(checked)
+      return result.message
+    }
+    const error = deleteProfile(session.profileId)
+    if (error) return error
+    persistAccounts(checked.filter((a) => a.profileId !== session.profileId))
+    saveSession(null)
+    setSession(null)
+    window.location.hash = '#/'
+    toast(`Account @${session.username} and its study data were deleted from this device.`, 'success')
+    return null
+  }, [session, persistAccounts, deleteProfile])
+
   const value = useMemo<AuthContextValue>(() => ({
     session,
     accounts: accounts.map((a) => ({ profileId: a.profileId, username: a.username, demo: Boolean(a.demo), googleLinked: Boolean(a.googleId), email: a.email })),
@@ -223,7 +243,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     linkEmail,
     unlinkEmail,
     resetPinWithEmail,
-  }), [session, accounts, signingUp, signIn, register, signOut, changePin, signInWithGoogle, linkGoogle, unlinkGoogle, linkEmail, unlinkEmail, resetPinWithEmail])
+    deleteAccount,
+  }), [session, accounts, signingUp, signIn, register, signOut, changePin, signInWithGoogle, linkGoogle, unlinkGoogle, linkEmail, unlinkEmail, resetPinWithEmail, deleteAccount])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
