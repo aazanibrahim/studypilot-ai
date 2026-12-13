@@ -202,11 +202,8 @@ export function normaliseState(raw: unknown): AppState {
       if (profile.role === 'student' && !profile.avatar.startsWith('data:image/') && !s.shop.ownedAvatars.includes(profile.avatar)) {
         s.shop.ownedAvatars.push(profile.avatar)
       }
-      if (s.focusLock) {
-        s.focusLock.metric = ['minutes', 'coins', 'quizzes'].includes(s.focusLock.metric) ? s.focusLock.metric : 'minutes'
-        s.focusLock.amount = Number.isFinite(s.focusLock.amount) ? Math.max(1, Math.round(s.focusLock.amount)) : 30
-        s.focusLock.blockedTargets = Array.isArray(s.focusLock.blockedTargets) ? s.focusLock.blockedTargets.slice(0, 20) : []
-      }
+      // The parent focus goal was removed; drop any rule saved by older builds.
+      delete (s as { focusLock?: unknown }).focusLock
       // Older builds granted Maya an unrealistic 100k demo balance. Remove that grant once.
       if ((state.version ?? 1) < 3 && profile.id === 'maya') {
         const grants = s.shop.ledger.filter((e) => e.label === 'Demo coin grant')

@@ -26,7 +26,7 @@ const CATEGORIES: { id: Section; label: string; icon: typeof Palette; keywords: 
   { id: 'account', label: 'Account & profile', icon: UserRound, keywords: 'name avatar role grade profile demo' },
   { id: 'appearance', label: 'Appearance & themes', icon: Palette, keywords: 'theme colour color dark light system font radius animation contrast accessibility background gradient preset custom export import' },
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, keywords: 'widgets layout navigation sidebar top default homepage reset dense confetti' },
-  { id: 'parent', label: 'Parent controls', icon: Users, keywords: 'children reports weekly monthly grades quizzes study time suggestions focus goal blocked apps websites', roles: ['parent'] },
+  { id: 'parent', label: 'Parent controls', icon: Users, keywords: 'children reports weekly monthly grades quizzes study time suggestions', roles: ['parent'] },
   { id: 'teacher', label: 'Teacher settings', icon: GraduationCap, keywords: 'classroom assignment homework test exam due date time notify students publish defaults', roles: ['teacher'] },
   { id: 'study', label: 'Study preferences', icon: BookOpen, keywords: 'grade goal hours days subjects learning difficulty quiz questions time grading boundaries date week language focus break' },
   { id: 'ai', label: 'AI preferences', icon: BrainCircuit, keywords: 'explanation tone detail recommendation adaptive weak question types planning', roles: ['student'] },
@@ -372,18 +372,18 @@ export function SettingsPage() {
           {section === 'parent' ? (
             <>
               <Card className="card-pad">
-                <SectionHeader title="Linked children" description="Open a child’s focus goal, reports and shared learning view" icon={<Users size={16} />} />
+                <SectionHeader title="Linked children" description="Open a child’s reports and shared learning view" icon={<Users size={16} />} />
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {linkedChildren.map((child) => child ? (
                     <div key={child.id} className="flex items-center gap-3 rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
                       <Avatar avatar={child.avatar} size={36} name={child.displayName} />
                       <div className="min-w-0 flex-1"><p className="text-xs font-semibold">{child.displayName}</p><p className="text-[0.62rem] faint">Grade {child.gradeLevel ?? '—'}</p></div>
-                      <Link to={`/children?child=${child.id}&tab=focus`} className="btn btn-secondary btn-sm">Focus goal</Link>
+                      <Link to={`/children?child=${child.id}`} className="btn btn-secondary btn-sm">Open</Link>
                     </div>
                   ) : null)}
                   {!linkedChildren.length ? <p className="text-xs faint">No linked demonstration children.</p> : null}
                 </div>
-                <p className="mt-2 text-[0.65rem] faint">A parent can set a daily focus goal and blocked app/site list. The child sees the list but cannot edit it.</p>
+                <p className="mt-2 text-[0.65rem] faint">Parents can see their children’s work and progress but never change it.</p>
               </Card>
               <Card className="card-pad">
                 <SectionHeader title="Report delivery" description="Choose what appears in the weekly and monthly family reports" icon={<GraduationCap size={16} />} />
@@ -398,8 +398,8 @@ export function SettingsPage() {
                 <div className="mt-3"><Link to="/reports" className="btn btn-primary btn-sm">Open reports</Link></div>
               </Card>
               <Card className="card-pad">
-                <SectionHeader title="Parent controls" description="One writable control, everything else stays read-only" icon={<ShieldCheck size={16} />} />
-                <p className="mt-2 text-[0.7rem] muted leading-relaxed">Parents can set a focus goal, choose blocked apps and websites, and decide which academic evidence appears in reports. Notes, quiz answers and the child’s appearance settings remain private.</p>
+                <SectionHeader title="Parent controls" description="Read-only access to your linked children" icon={<ShieldCheck size={16} />} />
+                <p className="mt-2 text-[0.7rem] muted leading-relaxed">Parents decide which academic evidence appears in reports. Everything else is read-only: notes, quiz answers and the child’s appearance settings remain private.</p>
                 <p className="mt-2 text-[0.65rem] faint">This is a browser demonstration. Device-wide app blocking needs an installed parental-control tool.</p>
               </Card>
             </>

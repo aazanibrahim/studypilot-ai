@@ -50,18 +50,13 @@ npm run dev          # development server (offline AI unless proxy running)
 npm run dev:live     # local Ollama AI proxy + frontend together
 npm run build        # TypeScript check + production build
 npm run preview      # preview the production build
-npm test             # 70 automated tests (algorithms, sign-in, focus guard, Google + email linking)
+npm test             # 67 automated tests (algorithms, sign-in, Google + email linking, accounts)
 npm run server       # optional secure live-AI proxy (port 8787)
 ```
 
 ---
 
 ## Optional extras
-
-### Parent focus goal in Chrome (Focus Guard extension)
-
-Install `extension/` on the child's Chrome (`chrome://extensions` → Developer mode → Load unpacked),
-then sign in to StudyPilot as the child once. See [extension/README.md](extension/README.md).
 
 ### Sign in with Google
 
@@ -161,10 +156,10 @@ To use a hosted OpenAI-compatible provider instead, set `AI_API_KEY`, `AI_BASE_U
 
 - **Separate student, teacher and parent experiences**, each with its own dashboard, navigation,
   widgets, notifications, theme and settings.
-- Parent settings cover linked children, focus-goal shortcuts and report delivery.
+- Parent settings cover linked children and report delivery.
 - Teacher settings cover default classroom, task type, due offset/time and whether students are notified.
 - Teacher assignment publishing flows into linked demonstration students’ **My Work**.
-- Parent reports are read-only, but a parent can set a daily **focus goal** and a blocked app/site list. StudyPilot locks its own social and reward areas until the child completes that goal, and the **StudyPilot Focus Guard** Chrome extension (`extension/`) blocks the listed websites in Chrome until then.
+- Parent views are read-only: progress, workload, study time and weekly/monthly reports.
 - Multiple AI/evidence features work together through one shared learning profile.
 - Accessibility options, keyboard shortcuts (`Ctrl/Cmd + K`), responsive layouts and lazy routes.
 - Device-local sign-in (username + PIN), navigation grouped into Plan · Learn · Track ·
@@ -180,7 +175,7 @@ To use a hosted OpenAI-compatible provider instead, set `AI_API_KEY`, `AI_BASE_U
 | Leo Chen | Student | 3 | Playful interface, stars, short tasks, gentler pop quizzes |
 | Aisha Bello | Student | 11 | Exam-focused senior dashboard, dense analytics, chemistry mock |
 | Daniel Rivera | Teacher | — | Three fictional classrooms, rosters, analytics, assignment publishing |
-| Jordan Chen | Parent | — | Read-only family view of Maya and Leo, reports, parent-set focus goals |
+| Jordan Chen | Parent | — | Read-only family view of Maya and Leo and their reports |
 
 Settings are stored **per profile**. Shared academic data remains consistent between connected
 roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked students’ accounts).
@@ -195,11 +190,6 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
   study content must be reviewed before use.
 - **Notifications:** reminders work while the page is open. A closed browser cannot receive
   reminders without a service worker and a push provider. This build does not pretend otherwise.
-- **Parent focus blocking:** inside StudyPilot the goal locks the social, leaderboard, achievement and
-  reward routes. With the Focus Guard extension installed, Chrome blocks the listed websites until
-  the goal is met. It syncs when the child has StudyPilot open in that browser, cannot block phone
-  or desktop apps (their websites are blocked instead), and can be switched off by anyone with
-  access to `chrome://extensions`.
 - **Google sign-in:** optional and off until `VITE_GOOGLE_CLIENT_ID` is set. It is for linking an
   existing account, not creating one. Without a server the Google token's signature is not
   verified, so it is as trustworthy as the device-local PIN, no more.

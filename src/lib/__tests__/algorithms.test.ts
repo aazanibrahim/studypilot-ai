@@ -13,8 +13,7 @@ import { defaultNotifications, defaultPopQuiz } from '../../data/seed'
 import { generateFlashcards, generateQuizDraft, summariseText } from '../ai'
 import { draftToTask, importTaskData, parseDuePhrase, parseTaskCsv, parseTaskJson, parseTaskText, type TaskImportDefaults } from '../taskImport'
 import { fileToTaskAttachment, imageSizeLabel, taskAttachmentTotalBytes } from '../taskImages'
-import { dailyGoalProgress, dailyGoalTargetLabel, difficultyCoinMultiplier, focusLockProgress, quizCoinReward, streakMultiplier } from '../economy'
-import { focusTargetLabel, normaliseWebsite } from '../../data/focusTargets'
+import { dailyGoalProgress, dailyGoalTargetLabel, difficultyCoinMultiplier, quizCoinReward, streakMultiplier } from '../economy'
 import { normaliseState } from '../storage'
 import { CHARACTER_SETS, defaultCharacter, defaultShop, hasGalleryPass, isAvatarOwned, ownsItem, ownedCharacterOption, characterUnlocked, SHOP_ITEMS, shopItem } from '../../data/shop'
 
@@ -578,24 +577,12 @@ describe('character sets', () => {
   })
 })
 
-describe('parent focus lock', () => {
-  it('uses the parent goal metric and today-only progress', () => {
-    const student = structuredClone(seedAppState().students.maya)
-    const lock = { enabled: true, metric: 'quizzes' as const, amount: 2, blockedTargets: ['app:tiktok'], setBy: 'Jordan Chen', updatedAt: now.toISOString() }
-    // Seed dates follow the real clock, so pin history to the day before the test's "now".
-    student.attempts = [{ ...student.attempts[0], completedAt: new Date(now.getTime() - 86400000).toISOString() }]
-    expect(focusLockProgress(student, lock, now).percent).toBe(0)
-    student.attempts = [
-      { ...student.attempts[0], completedAt: now.toISOString() },
-      { ...student.attempts[0], id: 'focus_second', completedAt: now.toISOString() },
-    ]
-    expect(focusLockProgress(student, lock, now).percent).toBe(100)
-  })
-
-  it('labels catalogue and custom blocked targets', () => {
-    expect(focusTargetLabel('app:tiktok')).toBe('TikTok')
-    expect(focusTargetLabel('site:example.com')).toBe('example.com')
-    expect(normaliseWebsite('https://www.Example.com/path')).toBe('example.com')
+describe('removed parent focus goal', () => {
+  it('drops focus goals saved by older builds', () => {
+    const old = structuredClone(seedAppState()) as AppState
+    ;(old.students.maya as StudentData & { focusLock?: unknown }).focusLock = { enabled: true, metric: 'minutes', amount: 30, blockedTargets: ['app:tiktok'], setBy: 'Jordan Chen', updatedAt: now.toISOString() }
+    const loaded = normaliseState(old)
+    expect('focusLock' in loaded.students.maya).toBe(false)
   })
 })
 
@@ -663,36 +650,6 @@ describe('role-specific settings', () => {
     expect(prefs.defaultDueDays).toBe(30)
     expect(prefs.notifyStudents).toBe(false)
     expect(prefs.defaultDueTime).toBe('18:00')
-  })
-})
-
-describe('focus guard bridge', () => {
-  const lock = { enabled: true, metric: 'minutes' as const, amount: 30, blockedTargets: ['app:tiktok', 'site:youtube.com', 'site:x.com', 'site:https://www.Example.org/page'], setBy: 'Jordan Chen', updatedAt: now.toISOString() }
-
-  it('maps targets to websites the extension can block', async () => {
-    const { focusTargetDomains } = await import('../../data/focusTargets')
-    expect(focusTargetDomains(lock.blockedTargets)).toEqual(['tiktok.com', 'youtube.com', 'x.com', 'twitter.com', 'example.org'])
-    expect(focusTargetDomains(['site:not a domain'])).toEqual([])
-  })
-
-  it('blocks until today’s goal is met, then locks again on a new day', async () => {
-    const { buildFocusStatus, shouldBlock } = await import('../focusBridge')
-    const student = structuredClone(seedAppState().students.maya)
-    student.focusLock = lock
-    student.sessions = []
-    const pending = buildFocusStatus(student, 'Maya Chen', 'http://localhost:5173/', now)
-    expect(pending.enabled).toBe(true)
-    expect(pending.completedToday).toBe(false)
-    expect(shouldBlock(pending, dateKey(now))).toBe(true)
-
-    student.sessions = [{ ...seedAppState().students.maya.sessions[0], date: now.toISOString(), minutes: 30 }]
-    const done = buildFocusStatus(student, 'Maya Chen', 'http://localhost:5173/', now)
-    expect(done.completedToday).toBe(true)
-    expect(shouldBlock(done, dateKey(now))).toBe(false)
-    expect(shouldBlock(done, '2099-01-01')).toBe(true)
-
-    student.focusLock = undefined
-    expect(shouldBlock(buildFocusStatus(student, 'Maya Chen', '', now), dateKey(now))).toBe(false)
   })
 })
 

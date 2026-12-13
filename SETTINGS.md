@@ -14,7 +14,7 @@ Most changes apply immediately; destructive reset actions ask for confirmation.
 | --- | --- |
 | Student | Account, Appearance, Dashboard, Study preferences, AI preferences, Notifications, Pop quizzes, Community & privacy, Focus mode, Gamification, Data |
 | Teacher | Account, Appearance, Dashboard, **Teacher settings** (assignment defaults, notify students, classrooms), Language & formats, Notifications, Data |
-| Parent | Account, Appearance, Dashboard, **Parent controls** (linked children, focus goals, report contents), Language & formats, Notifications, Data |
+| Parent | Account, Appearance, Dashboard, **Parent controls** (linked children, report contents), Language & formats, Notifications, Data |
 
 Teachers and parents do not study in the app, so study goals, quiz defaults, AI tutoring, focus timer,
 pop quizzes, leaderboard privacy and gamification are hidden for them. Their "Language & formats"

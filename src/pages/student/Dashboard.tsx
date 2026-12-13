@@ -36,7 +36,6 @@ import { addDays, cx, formatDate, gradeToStage, greeting, minutesLabel, relative
 import { Avatar, Button, Card, EmptyState, Progress, Ring, SectionHeader, Stat, SubjectIcon } from '../../components/ui'
 import { WidgetGrid } from '../../components/WidgetGrid'
 import { ExamCountdown, MasteryBar, MiniCalendar, SectionLink, StreakStars, TaskRow } from '../../components/study'
-import { FocusLockBanner } from '../../components/FocusLock'
 
 export function StudentDashboard() {
   const { activeProfile, activeStudent, activeMastery, state, updatePrefs, toggleTask, resetCategory } = useApp()
@@ -138,7 +137,6 @@ export function StudentDashboard() {
 
   return (
     <div className="animate-fade-up space-y-5">
-      <FocusLockBanner />
       {stage === 'junior' ? (
         <div className="flex flex-wrap items-center gap-2 text-[0.68rem] faint">
           <span className="badge badge-warm"><Star size={11} /> {stageMeta.label}</span>

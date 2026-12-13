@@ -1,69 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, BookOpen, CalendarDays, CheckCircle2, ClipboardList, Clock3, Flame, GraduationCap,
-  Heart, LockKeyhole, Plus, ShieldCheck, Target, TrendingUp, TriangleAlert, Users, X
+  Heart, ShieldCheck, Target, TrendingUp, TriangleAlert, Users
 } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useApp } from '../../store/AppStore'
 import { buildParentSummary, parentReportRows } from '../../lib/parent'
-import { focusLockProgress } from '../../lib/economy'
-import { FOCUS_TARGETS, focusTargetLabel, normaliseWebsite } from '../../data/focusTargets'
-import type { GoalMetric } from '../../types'
 import { minutesLabel, relativeDay } from '../../lib/utils'
-import { Avatar, Button, Card, EmptyState, Field, Input, Progress, SectionHeader, Select, Tabs } from '../../components/ui'
+import { Avatar, Card, EmptyState, Progress, SectionHeader, Tabs } from '../../components/ui'
 import { MasteryBar, TaskRow } from '../../components/study'
 
-type Tab = 'overview' | 'work' | 'progress' | 'focus'
+type Tab = 'overview' | 'work' | 'progress'
 
 export function ParentChildrenPage() {
-  const { state, activeProfile, setFocusLock } = useApp()
+  const { state, activeProfile } = useApp()
   const [params, setParams] = useSearchParams()
   const linked = (activeProfile.linkedChildren ?? []).map((id) => state.profiles.find((p) => p.id === id && p.role === 'student')).filter(Boolean)
   const initial = params.get('child') ?? linked[0]?.id ?? ''
   const [childId, setChildId] = useState(initial)
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'focus' ? 'focus' : 'overview')
+  const [tab, setTab] = useState<Tab>('overview')
   const child = linked.find((p) => p?.id === childId) ?? linked[0]
   const data = child ? state.students[child.id] : null
   const summary = child && data ? buildParentSummary(child, data) : null
   const rows = data ? parentReportRows(data) : []
-  const [lockMetric, setLockMetric] = useState<GoalMetric>('minutes')
-  const [lockAmount, setLockAmount] = useState(30)
-  const [blocked, setBlocked] = useState<string[]>([])
-  const [customSite, setCustomSite] = useState('')
-  const lockProgress = data?.focusLock?.enabled ? focusLockProgress(data, data.focusLock) : null
-
-  useEffect(() => {
-    const rule = data?.focusLock
-    setLockMetric(rule?.metric ?? 'minutes')
-    setLockAmount(rule?.amount ?? 30)
-    setBlocked(rule?.blockedTargets ?? [])
-    setCustomSite('')
-  }, [childId, data?.focusLock?.updatedAt])
-
-  const toggleTarget = (id: string) => {
-    setBlocked((prev) => prev.includes(id) ? prev.filter((target) => target !== id) : [...prev, id])
-  }
-
-  const addCustomSite = () => {
-    const site = normaliseWebsite(customSite)
-    if (!site.includes('.')) return
-    const id = `site:${site}`
-    setBlocked((prev) => prev.includes(id) ? prev : [...prev, id])
-    setCustomSite('')
-  }
-
-  const saveFocusGoal = () => {
-    if (!child) return
-    setFocusLock(child.id, {
-      enabled: true,
-      metric: lockMetric,
-      amount: lockAmount,
-      blockedTargets: blocked,
-      setBy: activeProfile.displayName,
-      updatedAt: new Date().toISOString(),
-    })
-  }
   const activity = useMemo(() => {
     if (!data) return []
     return Array.from({ length: 14 }, (_, i) => {
@@ -92,7 +52,7 @@ export function ParentChildrenPage() {
         <div>
           <p className="eyebrow">Family learning view</p>
           <h1 className="display-title mt-1 text-3xl md:text-4xl">Children</h1>
-          <p className="mt-1.5 max-w-xl text-sm faint">Academic evidence stays read-only. The one exception is the parent-set focus goal and its blocked app/site list, which the child can see but not edit.</p>
+          <p className="mt-1.5 max-w-xl text-sm faint">Everything here is read-only. Parents can see their child’s work and progress but never change it.</p>
         </div>
         <Link to={`/reports?child=${child.id}`} className="btn btn-primary"><ClipboardList size={14} /> Open report</Link>
       </div>
@@ -130,7 +90,7 @@ export function ParentChildrenPage() {
         </div>
       </Card>
 
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Overview' }, { id: 'work', label: 'Workload', count: summary.metrics.openTasks }, { id: 'progress', label: 'Progress' }, { id: 'focus', label: 'Focus goal', count: data.focusLock?.enabled ? 1 : undefined }]} />
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Overview' }, { id: 'work', label: 'Workload', count: summary.metrics.openTasks }, { id: 'progress', label: 'Progress' }]} />
 
       {tab === 'overview' ? (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -190,7 +150,7 @@ export function ParentChildrenPage() {
               <div className="mt-2 space-y-2">{summary.suggestions.slice(0, 3).map((s, i) => <p key={i} className="rounded-lg border p-2.5 text-[0.68rem] muted leading-relaxed" style={{ borderColor: 'var(--border)' }}>{s}</p>)}</div>
             </Card>
             <Card className="card-pad">
-              <div className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5" style={{ color: 'var(--primary)' }} /><p className="text-[0.65rem] faint leading-relaxed">Academic access is read-only and limited to the fictional linked family. The only writable control is the parent focus goal. Student notes, answers and personal appearance settings are not exposed.</p></div>
+              <div className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5" style={{ color: 'var(--primary)' }} /><p className="text-[0.65rem] faint leading-relaxed">Academic access is read-only and limited to the fictional linked family. Parents cannot change anything. Student notes, answers and personal appearance settings are not exposed.</p></div>
             </Card>
           </div>
         </div>
@@ -261,100 +221,6 @@ export function ParentChildrenPage() {
         </div>
       ) : null}
 
-      {tab === 'focus' ? (
-        <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-          <Card className="card-pad">
-            <SectionHeader title={`Focus goal for ${child.displayName.split(' ')[0]}`} description="Choose a daily goal and the apps or websites that stay blocked until it is complete." icon={<LockKeyhole size={16} />} />
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <Field label="Goal measured in">
-                <Select value={lockMetric} onChange={(e) => setLockMetric(e.target.value as GoalMetric)}>
-                  <option value="minutes">Study minutes</option>
-                  <option value="coins">Coins earned</option>
-                  <option value="quizzes">Quizzes completed</option>
-                </Select>
-              </Field>
-              <Field label="Goal amount" hint={lockMetric === 'minutes' ? 'Minutes of study today' : lockMetric === 'coins' ? 'Quiz coins earned today' : 'Quizzes completed today'}>
-                <Input type="number" min={1} max={lockMetric === 'minutes' ? 240 : lockMetric === 'coins' ? 500 : 10} value={lockAmount} onChange={(e) => setLockAmount(Math.max(1, Math.round(Number(e.target.value) || 1)))} />
-              </Field>
-            </div>
-
-            <div className="mt-4">
-              <p className="field-label">Blocked apps</p>
-              <div className="flex flex-wrap gap-1.5">
-                {FOCUS_TARGETS.filter((target) => target.kind === 'app').map((target) => {
-                  const on = blocked.includes(target.id)
-                  return <button key={target.id} onClick={() => toggleTarget(target.id)} className="rounded-full border px-2.5 py-1 text-[0.65rem] font-semibold" style={{ borderColor: on ? 'var(--primary)' : 'var(--border)', background: on ? 'var(--primary-faint)' : 'var(--surface)', color: on ? 'var(--primary)' : 'var(--text-muted)' }} aria-pressed={on}>{target.label}</button>
-                })}
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <p className="field-label">Blocked websites</p>
-              <div className="flex flex-wrap gap-1.5">
-                {FOCUS_TARGETS.filter((target) => target.kind === 'website').map((target) => {
-                  const on = blocked.includes(target.id)
-                  return <button key={target.id} onClick={() => toggleTarget(target.id)} className="rounded-full border px-2.5 py-1 text-[0.65rem] font-semibold" style={{ borderColor: on ? 'var(--primary)' : 'var(--border)', background: on ? 'var(--primary-faint)' : 'var(--surface)', color: on ? 'var(--primary)' : 'var(--text-muted)' }} aria-pressed={on}>{target.label}</button>
-                })}
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <p className="field-label">Custom website</p>
-              <div className="flex gap-2">
-                <Input value={customSite} onChange={(e) => setCustomSite(e.target.value)} placeholder="example.com" aria-label="Custom website domain" />
-                <Button variant="secondary" onClick={addCustomSite}><Plus size={13} /> Add</Button>
-              </div>
-              {blocked.some((id) => id.startsWith('site:') && !FOCUS_TARGETS.some((target) => target.id === id)) ? (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {blocked.filter((id) => id.startsWith('site:') && !FOCUS_TARGETS.some((target) => target.id === id)).map((id) => (
-                    <span key={id} className="badge"><span>{id.slice(5)}</span><button onClick={() => toggleTarget(id)} aria-label={`Remove ${id.slice(5)}`}><X size={10} /></button></span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button onClick={saveFocusGoal}><LockKeyhole size={13} /> Save focus goal</Button>
-              {data.focusLock?.enabled ? <Button variant="ghost" onClick={() => setFocusLock(child.id, null)}>Remove goal</Button> : null}
-            </div>
-            <div className="mt-3 rounded-xl border p-3 text-[0.68rem] leading-relaxed" style={{ borderColor: 'var(--border)' }}>
-              <p className="font-semibold">How the goal is enforced</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 muted">
-                <li>Inside StudyPilot: Shop, Community, Leaderboard and Achievements stay locked until the goal is met.</li>
-                <li>In Chrome: with the <strong>StudyPilot Focus Guard</strong> extension installed on the child&apos;s browser, the websites above are blocked until the goal is met, then unblocked. They lock again the next day.</li>
-                <li>Phone and desktop apps can&apos;t be blocked from a browser — their websites are blocked instead. Use the device&apos;s parental controls for the apps themselves.</li>
-              </ul>
-              <p className="mt-1.5 faint">The extension picks up a new or changed goal the next time {child.displayName.split(' ')[0]} signs in to StudyPilot in that browser.</p>
-            </div>
-          </Card>
-
-          <Card className="card-pad">
-            <SectionHeader title="Current focus rule" description={data.focusLock?.enabled ? `Set by ${data.focusLock.setBy}` : 'No parent focus goal yet'} icon={<ShieldCheck size={15} />} />
-            {data.focusLock?.enabled && lockProgress ? (
-              <div className="mt-3">
-                <div className="flex items-end justify-between gap-3">
-                  <p className="display-title text-2xl">{lockProgress.value.toLocaleString()} / {lockProgress.target.toLocaleString()} <span className="text-sm font-semibold faint">{lockProgress.unit}</span></p>
-                  <span className="text-xs font-semibold numeric">{lockProgress.percent}%</span>
-                </div>
-                <Progress value={lockProgress.percent} className="mt-2" />
-                <p className="mt-2 text-[0.68rem] muted">{lockProgress.percent >= 100 ? 'Goal complete. The focus list is unlocked for today.' : `${lockProgress.remaining} ${lockProgress.unit} still needed today.`}</p>
-                <div className="mt-3">
-                  <p className="field-label">Blocked on the child’s space</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {data.focusLock.blockedTargets.length ? data.focusLock.blockedTargets.map((id) => <span key={id} className="badge"><LockKeyhole size={9} /> {focusTargetLabel(id)}</span>) : <span className="text-xs faint">No targets selected. The goal still applies to social and reward areas.</span>}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-2 text-xs faint">Set a goal on the left. The child can see the blocked list but cannot edit it.</p>
-            )}
-            <div className="mt-4 rounded-lg border p-2.5 text-[0.65rem] faint leading-relaxed" style={{ borderColor: 'var(--border)' }}>
-              <p className="font-semibold" style={{ color: 'var(--text)' }}>Honesty note</p>
-              <p className="mt-1">StudyPilot only controls its own tabs. It cannot close or block other apps or browser tabs; that requires an operating-system or browser-level parental-control app.</p>
-            </div>
-          </Card>
-        </div>
-      ) : null}
     </div>
   )
 }

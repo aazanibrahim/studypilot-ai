@@ -34,7 +34,6 @@ Browser
 └── localStorage  (studypilot:v1)
 
 Optional:
-StudyPilot tab ──postMessage──▶ Focus Guard extension (extension/) ──▶ Chrome blocks listed sites
 Browser → /api/ai/* → local Node proxy → AI provider
                          (API key stays on the server)
 ```

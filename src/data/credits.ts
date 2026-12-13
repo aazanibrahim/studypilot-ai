@@ -34,7 +34,7 @@ export const AI_TOOLS: AIToolCredit[] = [
       'Reviewed the project against the GlenTech AI Hackathon guide',
       'Fixed bugs (Hard Mode timer, mobile menu labels, demo coin balance, a date-dependent test)',
       'Added username + PIN sign-in, grouped navigation and this Credits page',
-      'Added Google account linking, email codes with PIN reset, and the Focus Guard Chrome extension for parent focus goals',
+      'Added Google account linking, email codes with PIN reset, and account deletion',
     ],
   },
 ]
@@ -57,7 +57,6 @@ export const LIBRARIES: LibraryCredit[] = [
   { name: 'clsx', licence: 'MIT', usedFor: 'Conditional class names' },
   { name: 'Google Identity Services', licence: 'Google APIs Terms', usedFor: 'Optional “Sign in with Google”' },
   { name: 'Nodemailer', licence: 'MIT-0', usedFor: 'Optional email verification and PIN-reset codes (server only)' },
-  { name: 'Chrome Extensions API', licence: 'Chrome platform', usedFor: 'Focus Guard website blocking' },
   { name: 'Ollama + Llama 3.2 1B', licence: 'MIT / Llama 3.2 Community', usedFor: 'Optional local live AI' },
 ]
 

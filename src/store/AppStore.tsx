@@ -18,7 +18,6 @@ import type {
   Subject,
   Task,
   AppearancePrefs,
-  FocusLockRule,
 } from '../types'
 import { createProfile, defaultNotifications, defaultPopQuiz, defaultWidgets, emptyStudentData, seedAppState, SUBJECT_PRESETS } from '../data/seed'
 import { defaultAppearance, packDefaults, presetTokens, THEME_PRESETS } from '../data/themes'
@@ -33,7 +32,6 @@ import { studyStreak } from '../lib/priority'
 import { uid, dateKey, monthKey } from '../lib/utils'
 import { getTopicsForSubject } from '../data/questions'
 import { removeProfile } from '../lib/profiles'
-import { focusTargetLabel } from '../data/focusTargets'
 
 export interface ToastMessage {
   id: string
@@ -118,7 +116,6 @@ interface StoreContextValue {
   clearNotifications: () => void
   addTeacherAssignment: (input: { classroomId: string; title: string; type: Task['type']; due: string; instructions: string }) => void
   addGradeToStudent: (studentId: string, grade: GradeEntry) => void
-  setFocusLock: (studentId: string, rule: FocusLockRule | null) => void
   addAnnouncement: (input: { classroomId: string; title: string; body: string }) => void
   /** Creates the profile and returns its id. */
   completeOnboarding: (input: OnboardingInput) => string
@@ -933,45 +930,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast('Mark recorded in the linked student profile. Their grade tracker updates immediately.', 'success')
   }, [])
 
-  const setFocusLock = useCallback((studentId: string, rule: FocusLockRule | null) => {
-    if (activeProfile.role !== 'parent' || !(activeProfile.linkedChildren ?? []).includes(studentId)) {
-      toast('Only a linked parent can set a focus goal for this child.', 'warning')
-      return
-    }
-    setState((prev) => {
-      const data = prev.students[studentId]
-      if (!data) return prev
-      const now = new Date().toISOString()
-      const focusLock = rule?.enabled
-        ? {
-            ...rule,
-            amount: Math.max(1, Math.round(rule.amount)),
-            blockedTargets: [...new Set(rule.blockedTargets)].slice(0, 20),
-            setBy: activeProfile.displayName,
-            updatedAt: now,
-          }
-        : undefined
-      const next: StudentData = {
-        ...data,
-        focusLock,
-        notifications: focusLock
-          ? [{
-              id: uid('notif'),
-              kind: 'system' as const,
-              category: 'study' as const,
-              title: 'A focus goal was set for you',
-              body: `${focusLock.metric === 'minutes' ? `${focusLock.amount} minutes of study` : focusLock.metric === 'coins' ? `${focusLock.amount} coins earned` : `${focusLock.amount} quizzes completed`} unlocks your focus list. Blocked: ${focusLock.blockedTargets.slice(0, 4).map(focusTargetLabel).join(', ') || 'no targets selected'}.`,
-              at: now,
-              read: false,
-              dedupeKey: `focus_${studentId}_${now}`,
-            }, ...data.notifications].slice(0, 80)
-          : data.notifications,
-      }
-      return { ...prev, students: { ...prev.students, [studentId]: next } }
-    })
-    toast(rule?.enabled ? 'Focus goal saved for your child.' : 'Focus goal removed.', 'success')
-  }, [activeProfile])
-
   const addAnnouncement = useCallback((input: { classroomId: string; title: string; body: string }) => {    setState((prev) => {
       const announcement: Announcement = { id: uid('announcement'), ...input, createdAt: new Date().toISOString() }
       return { ...prev, announcements: [announcement, ...prev.announcements] }
@@ -1256,7 +1214,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearNotifications,
     addTeacherAssignment,
     addGradeToStudent,
-    setFocusLock,
     addAnnouncement,
     completeOnboarding,
     skipOnboarding,

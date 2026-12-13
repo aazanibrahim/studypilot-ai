@@ -432,15 +432,6 @@ export interface PlayerShop {
   ledger: CoinTransaction[]
 }
 
-export interface FocusLockRule {
-  enabled: boolean
-  metric: GoalMetric
-  amount: number
-  blockedTargets: string[]
-  setBy: string
-  updatedAt: string
-}
-
 export interface StudentData {
   subjects: Subject[]
   tasks: Task[]
@@ -458,7 +449,6 @@ export interface StudentData {
   manualStreak?: number
   challengeProgress: Record<string, number>
   shop: PlayerShop
-  focusLock?: FocusLockRule
 }
 
 export interface CommunityStudent {

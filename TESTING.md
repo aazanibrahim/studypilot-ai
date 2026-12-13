@@ -8,7 +8,7 @@ Run:
 npm test
 ```
 
-The suite currently has **70 tests**, all passing. It covers the algorithms most likely to
+The suite currently has **67 tests**, all passing. It covers the algorithms most likely to
 silently break:
 
 ### Mastery (`lib/mastery.ts`)
@@ -59,7 +59,7 @@ silently break:
 - Every catalogue item has a positive price.
 - Daily goal progress by minutes, quiz-earned coins and completed quizzes, with targets capped at 100%.
 - Character sets reference real catalogue items and collectively cover every paid outfit, hat, prop and background.
-- Parent focus-goal progress and custom app/website label normalisation.
+- Focus goals saved by older builds are dropped on load (the parent focus goal was removed).
 
 ### Grades (`lib/grades.ts`)
 - Weighted average.
@@ -97,10 +97,6 @@ scores vary with browser and data.
 - The PIN is never stored; only the right PIN signs in; usernames are case-insensitive.
 - Five wrong PINs lock the account for 30 seconds.
 - Username/PIN validation, demo-account seeding and PIN change.
-
-### Focus Guard bridge (`lib/focusBridge.ts`, `data/focusTargets.ts`)
-- Blocked targets map to websites (apps → their web domains; custom sites normalised).
-- Sites stay blocked until today's goal is met, unblock once met, and lock again on a new day.
 
 ### Google linking (`lib/auth.ts`)
 - Only unexpired tokens issued by Google for this client id are accepted.
@@ -195,13 +191,9 @@ Sign in as **maya** (PIN 1234) first. Reset data from Settings afterward if need
 - [x] Parent report shows the chosen goal type.
 - [x] Matching sets show a full preview, buy only missing items, and apply the whole look.
 - [x] Skin, hair, outfit and accent colours save and persist across reload.
-- [x] A parent can set a focus goal by minutes, coins or quizzes and choose apps/sites.
-- [ ] With the Focus Guard extension loaded: sign in as the child → the banner says Focus Guard is
-  active → a listed site (e.g. youtube.com) shows the “This site is paused” page → after meeting the
-  goal (and StudyPilot open), the site loads again.
 - [ ] With `VITE_GOOGLE_CLIENT_ID` set: Settings → link Google → sign out → “Sign in with Google”
   opens the same account.
-- [x] Parent settings show linked children, focus-goal shortcuts and report delivery toggles.
+- [x] Parent settings show linked children and report delivery toggles.
 - [x] Teacher settings set assignment defaults and the student-notification choice.
 - [x] New assignments use the teacher’s default classroom, type, due offset and due time.
 - [x] The child sees the goal and blocked list but cannot edit them.
@@ -345,4 +337,4 @@ npm run build
 npm run preview
 ```
 
-Expected: 70 passing tests, TypeScript passes, Vite production build completes.
+Expected: 67 passing tests, TypeScript passes, Vite production build completes.

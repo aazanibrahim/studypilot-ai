@@ -28,7 +28,6 @@ leaderboard, teacher publishing, parent reports, import/export and tests all fun
 | Llama 3.2 1B | Meta Llama 3.2 Community License | Optional small local language model |
 | Google Identity Services | Google APIs Terms of Service | Optional “Sign in with Google” (loaded only when configured) |
 | Nodemailer | MIT-0 | Optional email verification and PIN-reset codes (server only) |
-| Chrome Extensions API (Manifest V3) | Chrome platform | Focus Guard website blocking |
 
 These packages are installed via npm; their full licence texts live in their respective
 `node_modules` packages. No package code was copied into the app source.
@@ -67,7 +66,7 @@ Two AI coding tools were used. The same list appears on the in-app **Credits** p
 - reviewed the project against the GlenTech AI Hackathon segment guide,
 - fixed bugs (Hard Mode timer, mobile menu labels, the 100k demo coin balance, a date-dependent test),
 - added username + PIN sign-in, grouped navigation and the in-app Credits page,
-- added Google account linking, email verification codes with PIN reset, and the Focus Guard Chrome extension for the parent focus goal,
+- added Google account linking, email verification codes with PIN reset, and account deletion,
 - updated the documentation to match.
 
 This is disclosed because honesty about AI assistance is part of the hackathon criteria. The

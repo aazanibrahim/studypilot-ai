@@ -1,4 +1,4 @@
-import type { FocusLockRule, QuizAttempt, StudentData, StudyPrefs } from '../types'
+import type { QuizAttempt, StudentData, StudyPrefs } from '../types'
 import { dateKey, minutesLabel } from './utils'
 
 export const STREAK_STEP = 0.02
@@ -74,11 +74,6 @@ export function dailyGoalProgress(student: StudentData, study: StudyPrefs, now =
   const metric: DailyGoalMetric = study.dailyGoalMetric ?? 'minutes'
   const target = metric === 'minutes' ? study.dailyGoalMinutes : metric === 'coins' ? study.dailyGoalCoins : study.dailyGoalQuizzes
   return goalProgress(student, metric, target, now)
-}
-
-/** Progress against a parent-set focus goal, used until the child completes it. */
-export function focusLockProgress(student: StudentData, lock: FocusLockRule, now = new Date()): DailyGoalProgress {
-  return goalProgress(student, lock.metric, lock.amount, now)
 }
 
 function goalValue(student: StudentData, metric: DailyGoalMetric, now: Date) {

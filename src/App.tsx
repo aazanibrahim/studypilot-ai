@@ -9,8 +9,6 @@ import { StudentDashboard } from './pages/student/Dashboard'
 import { TeacherDashboard } from './pages/teacher/Dashboard'
 import { ParentDashboard } from './pages/parent/Dashboard'
 import { PopQuizHost, ToastHost, CelebrationHost } from './components/overlays'
-import { FocusLockGate } from './components/FocusLock'
-import { FocusBridge } from './components/FocusBridge'
 import { resolvePack } from './data/themes'
 import { gradeToStage, withAlpha } from './lib/utils'
 import { Card } from './components/ui'
@@ -206,10 +204,10 @@ function AuthenticatedApp() {
           <Route path="/assistant" element={<StudentOnly><AssistantPage /></StudentOnly>} />
           <Route path="/progress" element={<StudentOnly><ProgressPage /></StudentOnly>} />
           <Route path="/focus" element={<StudentOnly><FocusPage /></StudentOnly>} />
-          <Route path="/community" element={<StudentOnly><FocusLockGate><CommunityPage /></FocusLockGate></StudentOnly>} />
-          <Route path="/shop" element={<StudentOnly><FocusLockGate><ShopPage /></FocusLockGate></StudentOnly>} />
-          <Route path="/leaderboard" element={<StudentOnly><FocusLockGate><LeaderboardPage /></FocusLockGate></StudentOnly>} />
-          <Route path="/achievements" element={<StudentOnly><FocusLockGate><AchievementsPage /></FocusLockGate></StudentOnly>} />
+          <Route path="/community" element={<StudentOnly><CommunityPage /></StudentOnly>} />
+          <Route path="/shop" element={<StudentOnly><ShopPage /></StudentOnly>} />
+          <Route path="/leaderboard" element={<StudentOnly><LeaderboardPage /></StudentOnly>} />
+          <Route path="/achievements" element={<StudentOnly><AchievementsPage /></StudentOnly>} />
           <Route path="/pop-quiz-settings" element={<StudentOnly><PopQuizSettingsPage /></StudentOnly>} />
           <Route path="/quiz" element={<StudentOnly><QuizPage /></StudentOnly>} />
           <Route path="/notifications" element={<NotificationsPage />} />
@@ -236,7 +234,7 @@ function Root() {
       <AuthenticatedApp />
       <ToastHost />
       <CelebrationHost />
-      <SignedInOnly><PopQuizHost /><FocusBridge /></SignedInOnly>
+      <SignedInOnly><PopQuizHost /></SignedInOnly>
     </>
   )
 }
