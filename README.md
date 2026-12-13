@@ -78,9 +78,10 @@ discarded and never stored, which keeps the app within the hackathon's sample-da
 2. Sign in with username + PIN, open **Settings → Account & profile → Email sign-in**, enter an
    address and type the 6-digit code. After that, **Email code** on the sign-in screen opens that
    account without the PIN.
-3. To send real emails, add a [Resend](https://resend.com) API key to `.env.local`
-   (`RESEND_API_KEY=…`, optionally `EMAIL_FROM=…`). Without a key the server runs in **dev mode**:
-   nothing is emailed and the page shows the code, so the flow can be demonstrated offline.
+3. Real email delivery requires a [Resend](https://resend.com) key and a verified sender. Add to
+   `.env.local`: `RESEND_API_KEY=re_…` and
+   `EMAIL_FROM="StudyPilot <no-reply@your-verified-domain.com>"`. Without both values, email
+   signup/sign-in is disabled and the page says so — no code is shown on screen.
 
 Codes expire after 10 minutes, can be requested once a minute (4 per 15 minutes per address) and
 are kept hashed in the server's memory only. The verified email is stored only in that browser's

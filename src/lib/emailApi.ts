@@ -3,9 +3,12 @@ export type EmailPurpose = 'signup' | 'signin' | 'link'
 export interface EmailCodeRequest {
   ok: boolean
   message?: string
-  devCode?: string
-  delivery?: 'email' | 'dev'
   expiresIn?: number
+}
+
+export interface EmailHealth {
+  configured: boolean
+  from: string | null
 }
 
 const OFFLINE_MESSAGE = 'Email verification needs the local server. Start the app with npm run dev:live.'
@@ -42,12 +45,21 @@ export async function requestEmailCode(email: string, purpose: EmailPurpose): Pr
     const data = await post('/api/auth/email/request', { email: normaliseEmail(email), purpose })
     return {
       ok: true,
-      devCode: typeof data.devCode === 'string' ? data.devCode : undefined,
-      delivery: data.delivery === 'dev' ? 'dev' : 'email',
       expiresIn: typeof data.expiresIn === 'number' ? data.expiresIn : 600,
     }
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : 'Could not send the code.' }
+  }
+}
+
+export async function getEmailHealth(): Promise<EmailHealth | null> {
+  try {
+    const response = await fetch('/api/auth/email/health', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return null
+    const data = await response.json() as { configured?: unknown; from?: unknown }
+    return { configured: data.configured === true, from: typeof data.from === 'string' ? data.from : null }
+  } catch {
+    return null
   }
 }
 

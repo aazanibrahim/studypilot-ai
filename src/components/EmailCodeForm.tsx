@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, Mail, Send, ShieldCheck } from 'lucide-react'
 import { Alert, Button, Field, Input } from './ui'
-import { normaliseEmail, requestEmailCode, validateEmail, verifyEmailCode, type EmailPurpose } from '../lib/emailApi'
+import { getEmailHealth, normaliseEmail, requestEmailCode, validateEmail, verifyEmailCode, type EmailPurpose } from '../lib/emailApi'
 
 export function EmailCodeForm({
   purpose,
@@ -22,7 +22,7 @@ export function EmailCodeForm({
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [verified, setVerified] = useState<string | null>(null)
-  const [devCode, setDevCode] = useState<string | null>(null)
+  const [configured, setConfigured] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
@@ -35,12 +35,19 @@ export function EmailCodeForm({
     return () => window.clearTimeout(timer)
   }, [cooldown])
 
+  useEffect(() => {
+    let alive = true
+    getEmailHealth().then((health) => {
+      if (alive) setConfigured(health?.configured ?? null)
+    })
+    return () => { alive = false }
+  }, [])
+
   const changeEmail = (value: string) => {
     setEmail(value)
     setError(null)
     setSent(false)
     setCode('')
-    setDevCode(null)
     if (verified) {
       setVerified(null)
       onReset?.()
@@ -53,6 +60,10 @@ export function EmailCodeForm({
       setError(problem)
       return
     }
+    if (configured === false) {
+      setError('Email delivery is not configured. Add RESEND_API_KEY and EMAIL_FROM to .env.local, then restart the server.')
+      return
+    }
     setBusy(true)
     setError(null)
     const result = await requestEmailCode(normaliseEmail(email), purpose)
@@ -62,7 +73,6 @@ export function EmailCodeForm({
       return
     }
     setSent(true)
-    setDevCode(result.devCode ?? null)
     setCooldown(60)
     codeRef.current?.focus()
   }
@@ -90,7 +100,6 @@ export function EmailCodeForm({
       return
     }
     setVerified(normaliseEmail(email))
-    setDevCode(null)
   }
 
   if (verified) {
@@ -111,7 +120,7 @@ export function EmailCodeForm({
         <Field label="Email address" htmlFor="verify-email" hint={emailError ?? ' '}>
           <div className="flex gap-2">
             <Input id="verify-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => changeEmail(e.target.value)} placeholder="you@example.com" aria-invalid={Boolean(emailError)} />
-            <Button type="button" variant="secondary" onClick={send} disabled={busy || cooldown > 0 || Boolean(emailError)}>
+            <Button type="button" variant="secondary" onClick={send} disabled={busy || cooldown > 0 || configured === false || Boolean(emailError)}>
               <Send size={13} /> {cooldown > 0 ? `${cooldown}s` : sent ? 'Resend' : 'Send code'}
             </Button>
           </div>
@@ -134,9 +143,9 @@ export function EmailCodeForm({
             </div>
           </Field>
         ) : null}
-        {devCode ? (
-          <Alert tone="info">
-            <span className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0" /><span><strong>Local demo mode</strong> — no email provider is configured, so the code is shown here: <code className="rounded px-1 font-bold" style={{ background: 'var(--primary-soft)' }}>{devCode}</code>. Set <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> to send real email.</span></span>
+        {configured === false ? (
+          <Alert tone="warning">
+            <span className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0" /><span><strong>Email delivery is not configured.</strong> Add <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> to <code>.env.local</code>, then restart the server. No verification codes are shown on screen.</span></span>
           </Alert>
         ) : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}

@@ -105,6 +105,7 @@ scores vary with browser and data.
 
 ### Email sign-in (`lib/auth.ts`, `lib/emailApi.ts`)
 - Addresses are validated and normalised; a verified email is stored on the account and found case-insensitively.
+- Delivery is production-only: without `RESEND_API_KEY` and `EMAIL_FROM` the UI disables sending and shows a configuration message. No code is ever displayed on screen.
 
 ### Hard Mode timer (`lib/quiz.ts`)
 - Hard Mode is always timed, at 70% of the normal limit and never under 60 seconds.

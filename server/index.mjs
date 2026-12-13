@@ -25,10 +25,10 @@ const buckets = new Map()
 
 // ── Email verification ───────────────────────────────────────────────────────
 const RESEND_API_KEY = process.env.RESEND_API_KEY || ''
-const EMAIL_FROM = process.env.EMAIL_FROM || 'StudyPilot <onboarding@resend.dev>'
+const EMAIL_FROM = process.env.EMAIL_FROM || ''
+const EMAIL_READY = Boolean(RESEND_API_KEY && EMAIL_FROM)
 const EMAIL_CODE_TTL_MS = 10 * 60_000
 const EMAIL_RESEND_COOLDOWN_MS = 60_000
-const EMAIL_CODE_DEV_MODE = process.env.ALLOW_DEV_EMAIL_CODES === 'true' || !RESEND_API_KEY
 const emailCodes = new Map()
 const emailSendLimits = new Map()
 
@@ -64,7 +64,7 @@ function emailAllowed(email) {
 }
 
 async function sendVerificationEmail(email, code, purpose) {
-  if (!RESEND_API_KEY) return 'dev'
+  if (!EMAIL_READY) throw new Error('Email delivery is not configured')
   const label = purpose === 'signin' ? 'sign in' : purpose === 'link' ? 'link your email' : 'finish signing up'
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -77,8 +77,8 @@ async function sendVerificationEmail(email, code, purpose) {
       html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px"><h2 style="margin:0 0 8px">StudyPilot verification</h2><p style="color:#555">Enter this code to ${label}:</p><p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:18px 0">${code}</p><p style="color:#777;font-size:13px">The code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
     }),
   })
-  if (!response.ok) throw new Error(`Email provider returned ${response.status}`)
-  return 'email'
+  if (response.ok) return 'email'
+  throw new Error(`Email provider returned ${response.status}`)
 }
 
 function rateLimited(ip) {
@@ -152,10 +152,11 @@ const server = createServer(async (req, res) => {
   const ip = req.socket.remoteAddress || 'unknown'
 
   if (req.method === 'GET' && url.pathname === '/api/auth/email/health') {
-    return json(res, 200, { configured: Boolean(RESEND_API_KEY), devCodes: EMAIL_CODE_DEV_MODE, from: RESEND_API_KEY ? EMAIL_FROM : null })
+    return json(res, 200, { configured: EMAIL_READY, from: EMAIL_READY ? EMAIL_FROM : null })
   }
 
   if (req.method === 'POST' && url.pathname === '/api/auth/email/request') {
+    if (!EMAIL_READY) return json(res, 503, { error: 'Email delivery is not configured on this server. Add RESEND_API_KEY and EMAIL_FROM to .env.local.' })
     try {
       const body = await readJson(req, 4_000)
       const email = normaliseEmail(body.email)
@@ -176,19 +177,18 @@ const server = createServer(async (req, res) => {
         expiresAt: Date.now() + EMAIL_CODE_TTL_MS,
         attempts: 0,
       })
-      let delivery = 'dev'
+      let delivery = 'email'
       try {
         delivery = await sendVerificationEmail(email, code, purpose)
       } catch (err) {
         emailCodes.delete(email)
         console.error('Email delivery failed:', err instanceof Error ? err.message : err)
-        return json(res, 502, { error: 'The verification email could not be sent. Try again shortly.' })
+        return json(res, 502, { error: 'The verification email could not be sent. Check the server email settings.' })
       }
       return json(res, 200, {
         ok: true,
         delivery,
         expiresIn: Math.round(EMAIL_CODE_TTL_MS / 1000),
-        ...(delivery === 'dev' && EMAIL_CODE_DEV_MODE ? { devCode: code } : {}),
       })
     } catch {
       return json(res, 400, { error: 'Invalid request.' })
@@ -274,4 +274,5 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`StudyPilot AI proxy listening on http://127.0.0.1:${PORT}`)
   console.log(API_KEY ? `Live mode configured with ${MODEL}. The key is never sent to the browser.` : 'No AI_API_KEY configured — /api/ai/health reports live mode as disabled.')
+  console.log(EMAIL_READY ? `Email verification enabled via ${EMAIL_FROM}.` : 'Email verification disabled: set RESEND_API_KEY and EMAIL_FROM in .env.local.')
 })
