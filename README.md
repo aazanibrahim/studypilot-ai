@@ -79,10 +79,12 @@ discarded and never stored, which keeps the app within the hackathon's sample-da
 2. Sign in with username + PIN, open **Settings → Account & profile → Email sign-in**, enter an
    address and type the 6-digit code from the inbox. After that, **Email code** on the sign-in
    screen opens that account without the PIN.
-3. For delivery to a real inbox, put SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-   `SMTP_PASSWORD`, `SMTP_FROM`) or Resend (`RESEND_API_KEY`, `EMAIL_FROM`) in `.env.local`. SMTP
-   wins only when Resend is absent. Without either, email signup/sign-in is disabled and the page
-   says so — no code is shown on screen.
+3. To deliver to a real Gmail inbox, run `npm run setup:gmail`. It asks for the Gmail address and a
+   Google **App Password** (2-Step Verification → App passwords), verifies SMTP, sends a test email
+   and writes the settings to the git-ignored `.env.local`. Then restart with `npm run dev:live`.
+   You can also configure any SMTP provider (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+   `SMTP_PASSWORD`, `SMTP_FROM`) or Resend (`RESEND_API_KEY`, `EMAIL_FROM`) manually. Without a
+   transport, email signup/sign-in is disabled and the page says so — no code is shown on screen.
 
 Codes expire after 10 minutes, can be requested once a minute (4 per 15 minutes per address) and
 are kept hashed in the server's memory only. The verified email is stored only in that browser's
