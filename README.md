@@ -73,15 +73,16 @@ discarded and never stored, which keeps the app within the hackathon's sample-da
 
 ### Sign in with an email code
 
-1. Run the app with `npm run dev:live` (or `npm run server` next to `npm run dev`). The codes come
-   from the small Node server, never from the browser.
+1. Run the app with `npm run dev:live`. It starts a local **MailDev** mail provider: SMTP on
+   `127.0.0.1:1025`, inbox at **http://127.0.0.1:1080**. The app sends a real SMTP message and the
+   page links to that inbox — no code is shown inside the app.
 2. Sign in with username + PIN, open **Settings → Account & profile → Email sign-in**, enter an
-   address and type the 6-digit code. After that, **Email code** on the sign-in screen opens that
-   account without the PIN.
-3. Real email delivery requires a [Resend](https://resend.com) key and a verified sender. Add to
-   `.env.local`: `RESEND_API_KEY=re_…` and
-   `EMAIL_FROM="StudyPilot <no-reply@your-verified-domain.com>"`. Without both values, email
-   signup/sign-in is disabled and the page says so — no code is shown on screen.
+   address and type the 6-digit code from the inbox. After that, **Email code** on the sign-in
+   screen opens that account without the PIN.
+3. For delivery to a real inbox, put SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+   `SMTP_PASSWORD`, `SMTP_FROM`) or Resend (`RESEND_API_KEY`, `EMAIL_FROM`) in `.env.local`. SMTP
+   wins only when Resend is absent. Without either, email signup/sign-in is disabled and the page
+   says so — no code is shown on screen.
 
 Codes expire after 10 minutes, can be requested once a minute (4 per 15 minutes per address) and
 are kept hashed in the server's memory only. The verified email is stored only in that browser's

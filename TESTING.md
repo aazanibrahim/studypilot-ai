@@ -105,7 +105,7 @@ scores vary with browser and data.
 
 ### Email sign-in (`lib/auth.ts`, `lib/emailApi.ts`)
 - Addresses are validated and normalised; a verified email is stored on the account and found case-insensitively.
-- Delivery is production-only: without `RESEND_API_KEY` and `EMAIL_FROM` the UI disables sending and shows a configuration message. No code is ever displayed on screen.
+- Delivery uses SMTP (including the local MailDev inbox started by `npm run dev:live`) or Resend. Without a configured transport the UI disables sending. No code is displayed on screen.
 
 ### Hard Mode timer (`lib/quiz.ts`)
 - Hard Mode is always timed, at 70% of the normal limit and never under 60 seconds.
@@ -116,6 +116,8 @@ scores vary with browser and data.
 - Wrong PIN shows "Wrong PIN. N tries left."; five wrong PINs lock for 30 s.
 - Demo account + PIN 1234 opens that profile; avatar menu → Sign out returns to sign-in.
 - Avatar menu → another account asks for its PIN before switching.
+- Email-code signup sends a real SMTP message to the local MailDev inbox at `http://127.0.0.1:1080`; the app links to the inbox and never shows the code.
+- Email-code sign-in works after linking a verified address in Settings.
 - Create an account: username, PIN and repeat PIN are required before onboarding continues.
 - Settings → Profile → Sign-in & PIN changes the PIN.
 

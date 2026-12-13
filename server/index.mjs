@@ -15,6 +15,7 @@
  */
 import { createServer } from 'node:http'
 import { createHash, randomInt, randomBytes, timingSafeEqual } from 'node:crypto'
+import nodemailer from 'nodemailer'
 
 const PORT = Number(process.env.PORT || 8787)
 const API_KEY = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
@@ -26,7 +27,17 @@ const buckets = new Map()
 // ── Email verification ───────────────────────────────────────────────────────
 const RESEND_API_KEY = process.env.RESEND_API_KEY || ''
 const EMAIL_FROM = process.env.EMAIL_FROM || ''
-const EMAIL_READY = Boolean(RESEND_API_KEY && EMAIL_FROM)
+const RESEND_READY = Boolean(RESEND_API_KEY && EMAIL_FROM)
+const SMTP_HOST = process.env.SMTP_HOST || ''
+const SMTP_PORT = Number(process.env.SMTP_PORT || 1025)
+const SMTP_SECURE = process.env.SMTP_SECURE === 'true'
+const SMTP_USER = process.env.SMTP_USER || ''
+const SMTP_PASS = process.env.SMTP_PASSWORD || process.env.SMTP_PASS || ''
+const SMTP_FROM = process.env.SMTP_FROM || 'StudyPilot <no-reply@studypilot.local>'
+const MAIL_INBOX_URL = process.env.MAIL_INBOX_URL || ''
+const EMAIL_READY = RESEND_READY || Boolean(SMTP_HOST)
+const EMAIL_FROM_ADDRESS = RESEND_READY ? EMAIL_FROM : SMTP_FROM
+const EMAIL_PROVIDER = RESEND_READY ? 'resend' : SMTP_HOST ? 'smtp' : null
 const EMAIL_CODE_TTL_MS = 10 * 60_000
 const EMAIL_RESEND_COOLDOWN_MS = 60_000
 const emailCodes = new Map()
@@ -66,19 +77,36 @@ function emailAllowed(email) {
 async function sendVerificationEmail(email, code, purpose) {
   if (!EMAIL_READY) throw new Error('Email delivery is not configured')
   const label = purpose === 'signin' ? 'sign in' : purpose === 'link' ? 'link your email' : 'finish signing up'
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${RESEND_API_KEY}` },
-    body: JSON.stringify({
-      from: EMAIL_FROM,
-      to: [email],
-      subject: `Your StudyPilot code: ${code}`,
-      text: `Your StudyPilot verification code is ${code}. Enter it to ${label}. It expires in 10 minutes. If you did not request it, ignore this email.`,
-      html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px"><h2 style="margin:0 0 8px">StudyPilot verification</h2><p style="color:#555">Enter this code to ${label}:</p><p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:18px 0">${code}</p><p style="color:#777;font-size:13px">The code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
-    }),
-  })
-  if (response.ok) return 'email'
-  throw new Error(`Email provider returned ${response.status}`)
+  const subject = `Your StudyPilot code: ${code}`
+  const text = `Your StudyPilot verification code is ${code}. Enter it to ${label}. It expires in 10 minutes. If you did not request it, ignore this email.`
+  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px"><h2 style="margin:0 0 8px">StudyPilot verification</h2><p style="color:#555">Enter this code to ${label}:</p><p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:18px 0">${code}</p><p style="color:#777;font-size:13px">The code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`
+
+  if (RESEND_READY) {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${RESEND_API_KEY}` },
+      body: JSON.stringify({ from: EMAIL_FROM, to: [email], subject, text, html }),
+    })
+    if (response.ok) return 'resend'
+    throw new Error(`Email provider returned ${response.status}`)
+  }
+
+  if (SMTP_HOST) {
+    const transporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_SECURE || SMTP_PORT === 465,
+      auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
+    })
+    try {
+      await transporter.sendMail({ from: SMTP_FROM, to: email, subject, text, html })
+      return 'smtp'
+    } finally {
+      transporter.close()
+    }
+  }
+
+  throw new Error('Email delivery is not configured')
 }
 
 function rateLimited(ip) {
@@ -152,11 +180,11 @@ const server = createServer(async (req, res) => {
   const ip = req.socket.remoteAddress || 'unknown'
 
   if (req.method === 'GET' && url.pathname === '/api/auth/email/health') {
-    return json(res, 200, { configured: EMAIL_READY, from: EMAIL_READY ? EMAIL_FROM : null })
+    return json(res, 200, { configured: EMAIL_READY, provider: EMAIL_PROVIDER, from: EMAIL_READY ? EMAIL_FROM_ADDRESS : null, inboxUrl: EMAIL_PROVIDER === 'smtp' && MAIL_INBOX_URL ? MAIL_INBOX_URL : null })
   }
 
   if (req.method === 'POST' && url.pathname === '/api/auth/email/request') {
-    if (!EMAIL_READY) return json(res, 503, { error: 'Email delivery is not configured on this server. Add RESEND_API_KEY and EMAIL_FROM to .env.local.' })
+    if (!EMAIL_READY) return json(res, 503, { error: 'Email delivery is not configured on this server. Add SMTP settings or RESEND_API_KEY + EMAIL_FROM.' })
     try {
       const body = await readJson(req, 4_000)
       const email = normaliseEmail(body.email)
@@ -189,6 +217,7 @@ const server = createServer(async (req, res) => {
         ok: true,
         delivery,
         expiresIn: Math.round(EMAIL_CODE_TTL_MS / 1000),
+        ...(delivery === 'smtp' && MAIL_INBOX_URL ? { inboxUrl: MAIL_INBOX_URL } : {}),
       })
     } catch {
       return json(res, 400, { error: 'Invalid request.' })
@@ -274,5 +303,6 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`StudyPilot AI proxy listening on http://127.0.0.1:${PORT}`)
   console.log(API_KEY ? `Live mode configured with ${MODEL}. The key is never sent to the browser.` : 'No AI_API_KEY configured — /api/ai/health reports live mode as disabled.')
-  console.log(EMAIL_READY ? `Email verification enabled via ${EMAIL_FROM}.` : 'Email verification disabled: set RESEND_API_KEY and EMAIL_FROM in .env.local.')
+  console.log(EMAIL_READY ? `Email verification enabled via ${EMAIL_PROVIDER} (${EMAIL_FROM_ADDRESS}).` : 'Email verification disabled: configure SMTP or RESEND_API_KEY + EMAIL_FROM.')
+  if (MAIL_INBOX_URL && EMAIL_PROVIDER === 'smtp') console.log(`Local mail inbox: ${MAIL_INBOX_URL}`)
 })

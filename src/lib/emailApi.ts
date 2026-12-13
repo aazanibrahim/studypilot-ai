@@ -4,11 +4,14 @@ export interface EmailCodeRequest {
   ok: boolean
   message?: string
   expiresIn?: number
+  inboxUrl?: string
 }
 
 export interface EmailHealth {
   configured: boolean
+  provider: 'smtp' | 'resend' | null
   from: string | null
+  inboxUrl: string | null
 }
 
 const OFFLINE_MESSAGE = 'Email verification needs the local server. Start the app with npm run dev:live.'
@@ -46,6 +49,7 @@ export async function requestEmailCode(email: string, purpose: EmailPurpose): Pr
     return {
       ok: true,
       expiresIn: typeof data.expiresIn === 'number' ? data.expiresIn : 600,
+      inboxUrl: typeof data.inboxUrl === 'string' ? data.inboxUrl : undefined,
     }
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : 'Could not send the code.' }
@@ -56,8 +60,13 @@ export async function getEmailHealth(): Promise<EmailHealth | null> {
   try {
     const response = await fetch('/api/auth/email/health', { headers: { Accept: 'application/json' } })
     if (!response.ok) return null
-    const data = await response.json() as { configured?: unknown; from?: unknown }
-    return { configured: data.configured === true, from: typeof data.from === 'string' ? data.from : null }
+    const data = await response.json() as { configured?: unknown; provider?: unknown; from?: unknown; inboxUrl?: unknown }
+    return {
+      configured: data.configured === true,
+      provider: data.provider === 'smtp' || data.provider === 'resend' ? data.provider : null,
+      from: typeof data.from === 'string' ? data.from : null,
+      inboxUrl: typeof data.inboxUrl === 'string' ? data.inboxUrl : null,
+    }
   } catch {
     return null
   }

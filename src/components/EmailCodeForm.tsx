@@ -23,6 +23,7 @@ export function EmailCodeForm({
   const [sent, setSent] = useState(false)
   const [verified, setVerified] = useState<string | null>(null)
   const [configured, setConfigured] = useState<boolean | null>(null)
+  const [inboxUrl, setInboxUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
@@ -38,7 +39,10 @@ export function EmailCodeForm({
   useEffect(() => {
     let alive = true
     getEmailHealth().then((health) => {
-      if (alive) setConfigured(health?.configured ?? null)
+      if (alive) {
+        setConfigured(health?.configured ?? null)
+        setInboxUrl(health?.inboxUrl ?? null)
+      }
     })
     return () => { alive = false }
   }, [])
@@ -73,6 +77,7 @@ export function EmailCodeForm({
       return
     }
     setSent(true)
+    if (result.inboxUrl) setInboxUrl(result.inboxUrl)
     setCooldown(60)
     codeRef.current?.focus()
   }
@@ -145,7 +150,12 @@ export function EmailCodeForm({
         ) : null}
         {configured === false ? (
           <Alert tone="warning">
-            <span className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0" /><span><strong>Email delivery is not configured.</strong> Add <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> to <code>.env.local</code>, then restart the server. No verification codes are shown on screen.</span></span>
+            <span className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0" /><span><strong>Email delivery is not configured.</strong> Add SMTP settings or <code>RESEND_API_KEY</code> + <code>EMAIL_FROM</code> to <code>.env.local</code>, then restart the server. No verification codes are shown on screen.</span></span>
+          </Alert>
+        ) : null}
+        {sent && inboxUrl ? (
+          <Alert tone="info">
+            <span className="flex items-start gap-2"><Mail size={14} className="mt-0.5 flex-shrink-0" /><span>The email was delivered to the local mail provider. <a href={inboxUrl} target="_blank" rel="noreferrer" className="font-semibold underline">Open the inbox</a> to read the code.</span></span>
           </Alert>
         ) : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
