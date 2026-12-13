@@ -1,94 +1,146 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { MailCheck, Send } from 'lucide-react'
-import { emailHealth, sendEmailCode, verifyEmailCode, type EmailHealth, type EmailPurpose } from '../lib/emailApi'
-import { validateEmail } from '../lib/auth'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CheckCircle2, Mail, Send, ShieldCheck } from 'lucide-react'
 import { Alert, Button, Field, Input } from './ui'
+import { normaliseEmail, requestEmailCode, validateEmail, verifyEmailCode, type EmailPurpose } from '../lib/emailApi'
 
-/**
- * Two steps: enter an email and get a 6-digit code, then type the code.
- * Calls onVerified(email) once the server confirms the code.
- * `check` can refuse an email before a code is sent (e.g. "not linked on this device").
- */
 export function EmailCodeForm({
   purpose,
   onVerified,
-  check,
-  submitLabel = 'Send code',
+  onReset,
+  initialEmail = '',
+  description,
+  verifyLabel = 'Verify email',
 }: {
   purpose: EmailPurpose
-  onVerified: (email: string) => void
-  check?: (email: string) => string | null
-  submitLabel?: string
+  onVerified: (email: string) => string | null | Promise<string | null>
+  onReset?: () => void
+  initialEmail?: string
+  description?: string
+  verifyLabel?: string
 }) {
-  const [health, setHealth] = useState<EmailHealth | null>(null)
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [code, setCode] = useState('')
-  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [sent, setSent] = useState(false)
+  const [verified, setVerified] = useState<string | null>(null)
   const [devCode, setDevCode] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0)
+  const codeRef = useRef<HTMLInputElement>(null)
+  const emailError = email ? validateEmail(email) : null
 
   useEffect(() => {
-    void emailHealth().then(setHealth)
-  }, [])
+    if (!cooldown) return
+    const timer = window.setTimeout(() => setCooldown((value) => Math.max(0, value - 1)), 1000)
+    return () => window.clearTimeout(timer)
+  }, [cooldown])
 
-  const send = async (e?: FormEvent) => {
-    e?.preventDefault()
+  const changeEmail = (value: string) => {
+    setEmail(value)
     setError(null)
-    const problem = validateEmail(email) ?? check?.(email) ?? null
-    if (problem) return setError(problem)
-    setBusy(true)
-    const result = await sendEmailCode(email, purpose)
-    setBusy(false)
-    if (result.error) return setError(result.error)
-    setDevCode(result.devCode ?? null)
+    setSent(false)
     setCode('')
-    setStep('code')
+    setDevCode(null)
+    if (verified) {
+      setVerified(null)
+      onReset?.()
+    }
   }
 
-  const verify = async (e: FormEvent) => {
-    e.preventDefault()
-    setError(null)
+  const send = async () => {
+    const problem = validateEmail(email)
+    if (problem) {
+      setError(problem)
+      return
+    }
     setBusy(true)
-    const problem = await verifyEmailCode(email, code, purpose)
+    setError(null)
+    const result = await requestEmailCode(normaliseEmail(email), purpose)
     setBusy(false)
-    if (problem) return setError(problem)
-    onVerified(email.trim().toLowerCase())
+    if (!result.ok) {
+      setError(result.message ?? 'Could not send the code.')
+      return
+    }
+    setSent(true)
+    setDevCode(result.devCode ?? null)
+    setCooldown(60)
+    codeRef.current?.focus()
   }
 
-  if (health && !health.available) {
-    return <Alert tone="warning" title="Email server not running">Email codes need the StudyPilot server. Start the app with <code>npm run dev:live</code> (or run <code>npm run server</code> next to <code>npm run dev</code>).</Alert>
+  const verify = async (event?: FormEvent) => {
+    event?.preventDefault()
+    if (code.length !== 6) {
+      setError('Enter the 6-digit code.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    const result = await verifyEmailCode(email, code)
+    if (!result.ok) {
+      setBusy(false)
+      setError(result.message ?? 'Could not verify that code.')
+      setCode('')
+      codeRef.current?.focus()
+      return
+    }
+    const outcome = await onVerified(normaliseEmail(email))
+    setBusy(false)
+    if (typeof outcome === 'string') {
+      setError(outcome)
+      return
+    }
+    setVerified(normaliseEmail(email))
+    setDevCode(null)
+  }
+
+  if (verified) {
+    return (
+      <div className="rounded-[calc(var(--radius)*0.7)] border p-4" style={{ borderColor: 'var(--primary)', background: 'var(--primary-faint)' }}>
+        <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 size={16} style={{ color: 'var(--primary)' }} /> Email verified</p>
+        <p className="mt-1 text-xs muted">{verified}</p>
+        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => { setVerified(null); setSent(false); setCode(''); onReset?.() }}>Use a different email</Button>
+      </div>
+    )
   }
 
   return (
-    <div>
-      {step === 'email' ? (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={send}>
-          <Field label="Email" className="min-w-[200px] flex-1">
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" autoComplete="email" />
-          </Field>
-          <Button type="submit" loading={busy} disabled={!email}><Send size={13} /> {submitLabel}</Button>
-        </form>
-      ) : (
-        <form className="space-y-2" onSubmit={verify}>
-          {devCode ? (
-            <Alert tone="info" title="Local mode — no email was sent">
-              This server has no Gmail/SMTP settings, so the code is shown here instead: <strong className="tracking-widest">{devCode}</strong>. Add SMTP settings to <code>.env.local</code> to send real emails.
-            </Alert>
-          ) : (
-            <p className="flex items-center gap-1.5 text-xs muted"><MailCheck size={13} /> We sent a 6-digit code to <strong>{email}</strong>. It expires in 10 minutes. Check spam if it is not there.</p>
-          )}
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Code" className="w-36">
-              <Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" autoFocus />
-            </Field>
-            <Button type="submit" loading={busy} disabled={code.length !== 6}>Verify</Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => { setStep('email'); setError(null) }}>Change email</Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => void send()} disabled={busy}>Resend</Button>
+    <div className="rounded-[calc(var(--radius)*0.7)] border p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+      <p className="flex items-center gap-2 text-sm font-semibold"><Mail size={14} /> Email verification</p>
+      <p className="mt-0.5 text-[0.68rem] faint">{description ?? `We send a 6-digit code to prove this inbox is yours. It expires in 10 minutes.`}</p>
+      <form onSubmit={verify} className="mt-3 space-y-3">
+        <Field label="Email address" htmlFor="verify-email" hint={emailError ?? ' '}>
+          <div className="flex gap-2">
+            <Input id="verify-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => changeEmail(e.target.value)} placeholder="you@example.com" aria-invalid={Boolean(emailError)} />
+            <Button type="button" variant="secondary" onClick={send} disabled={busy || cooldown > 0 || Boolean(emailError)}>
+              <Send size={13} /> {cooldown > 0 ? `${cooldown}s` : sent ? 'Resend' : 'Send code'}
+            </Button>
           </div>
-        </form>
-      )}
-      {error ? <p className="mt-2 text-xs" style={{ color: 'var(--accent)' }}>{error}</p> : null}
+        </Field>
+        {sent ? (
+          <Field label="6-digit code" htmlFor="verify-code" hint="Check the newest email, including spam.">
+            <div className="flex gap-2">
+              <input
+                className="input numeric tracking-[0.35em]"
+                id="verify-code"
+                ref={codeRef}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                maxLength={6}
+              />
+              <Button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : verifyLabel}</Button>
+            </div>
+          </Field>
+        ) : null}
+        {devCode ? (
+          <Alert tone="info">
+            <span className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0" /><span><strong>Local demo mode</strong> — no email provider is configured, so the code is shown here: <code className="rounded px-1 font-bold" style={{ background: 'var(--primary-soft)' }}>{devCode}</code>. Set <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> to send real email.</span></span>
+          </Alert>
+        ) : null}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+      </form>
     </div>
   )
 }

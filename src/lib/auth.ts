@@ -33,9 +33,9 @@ export interface Account {
   pinHash: string
   createdAt: string
   demo?: boolean
-  /** Scrambled Google account id (see googleIdHash). No name, email or photo is ever stored. */
+  /** Scrambled Google account id (see googleIdHash). No name, email or photo is stored for Google. */
   googleId?: string
-  /** Email the user proved they own with a code. Stored only in this browser. */
+  /** Verified account email used for email-code sign-in. */
   email?: string
   emailVerifiedAt?: string
   failedAttempts: number
@@ -137,7 +137,12 @@ export function loadAccounts(): Account[] {
   try {
     const raw = storage()?.getItem(ACCOUNTS_KEY)
     const parsed = raw ? JSON.parse(raw) : null
-    return Array.isArray(parsed?.accounts) ? parsed.accounts : []
+    if (!Array.isArray(parsed?.accounts)) return []
+    return parsed.accounts.map((account: Account) => ({
+      ...account,
+      email: typeof account.email === 'string' && account.email ? account.email.trim().toLowerCase() : undefined,
+      emailVerifiedAt: typeof account.emailVerifiedAt === 'string' ? account.emailVerifiedAt : undefined,
+    }))
   } catch {
     return []
   }
@@ -163,8 +168,9 @@ export function saveSession(session: Session | null) {
 }
 
 // ── Account operations (pure: take and return account lists) ─────────────────
-export function createAccount(profileId: string, username: string, pin: string, demo = false): Account {
+export function createAccount(profileId: string, username: string, pin: string, demo = false, email?: string): Account {
   const salt = randomSalt()
+  const verifiedEmail = email ? email.trim().toLowerCase() : undefined
   return {
     profileId,
     username: normaliseUsername(username),
@@ -172,6 +178,7 @@ export function createAccount(profileId: string, username: string, pin: string, 
     pinHash: hashPin(pin, salt),
     createdAt: new Date().toISOString(),
     demo,
+    ...(verifiedEmail ? { email: verifiedEmail, emailVerifiedAt: new Date().toISOString() } : {}),
     failedAttempts: 0,
     lockedUntil: null,
   }
@@ -188,17 +195,20 @@ export function withDemoAccounts(accounts: Account[], profileIds: string[]): Acc
   return next
 }
 
-/** Finds an account by username, or by verified email when the input contains "@". */
 export function findAccount(accounts: Account[], username: string): Account | undefined {
   const name = normaliseUsername(username)
-  if (name.includes('@')) return accounts.find((a) => a.email === normaliseEmail(name))
   return accounts.find((a) => a.username === name)
+}
+
+export function findByEmail(accounts: Account[], email: string): Account | undefined {
+  const target = email.trim().toLowerCase()
+  return accounts.find((a) => a.email?.toLowerCase() === target)
 }
 
 export function verifySignIn(accounts: Account[], username: string, pin: string, now = Date.now()): { accounts: Account[]; result: SignInResult } {
   const account = findAccount(accounts, username)
   if (!account) {
-    return { accounts, result: { ok: false, reason: 'unknown', message: username.includes('@') ? 'No account on this device has that email linked.' : 'No account with that username on this device.' } }
+    return { accounts, result: { ok: false, reason: 'unknown', message: 'No account with that username on this device.' } }
   }
   if (account.lockedUntil && account.lockedUntil > now) {
     const retryInMs = account.lockedUntil - now
@@ -284,55 +294,4 @@ export function unlinkGoogle(accounts: Account[], profileId: string): Account[] 
     const { googleId: _removed, ...rest } = a
     return rest
   })
-}
-
-// ── Email linking & PIN reset ────────────────────────────────────────────────
-// The StudyPilot server (server/email.mjs) emails a 6-digit code; once the code is verified the
-// browser records the email on the account. The email is never sent anywhere else.
-
-const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i
-
-export function normaliseEmail(raw: string): string {
-  return raw.trim().toLowerCase()
-}
-
-export function validateEmail(raw: string): string | null {
-  return EMAIL_RE.test(normaliseEmail(raw)) ? null : 'Enter a valid email address.'
-}
-
-export function findByEmail(accounts: Account[], email: string): Account | undefined {
-  const normalised = normaliseEmail(email)
-  return accounts.find((a) => a.email === normalised)
-}
-
-export function linkEmail(accounts: Account[], profileId: string, email: string, now = new Date()): { accounts: Account[]; error: string | null } {
-  const emailError = validateEmail(email)
-  if (emailError) return { accounts, error: emailError }
-  const normalised = normaliseEmail(email)
-  const owner = findByEmail(accounts, normalised)
-  if (owner && owner.profileId !== profileId) return { accounts, error: `That email is already linked to @${owner.username}.` }
-  if (!accounts.some((a) => a.profileId === profileId)) return { accounts, error: 'This profile has no account yet.' }
-  return {
-    accounts: accounts.map((a) => (a.profileId === profileId ? { ...a, email: normalised, emailVerifiedAt: now.toISOString() } : a)),
-    error: null,
-  }
-}
-
-export function unlinkEmail(accounts: Account[], profileId: string): Account[] {
-  return accounts.map((a) => {
-    if (a.profileId !== profileId) return a
-    const { email: _email, emailVerifiedAt: _at, ...rest } = a
-    return rest
-  })
-}
-
-/** Sets a new PIN after the owner proved access to the linked email. Clears any lockout. */
-export function resetPinByEmail(accounts: Account[], email: string, nextPin: string): { accounts: Account[]; account: Account | null; error: string | null } {
-  const account = findByEmail(accounts, email)
-  if (!account) return { accounts, account: null, error: 'No account on this device has that email linked.' }
-  const pinError = validatePin(nextPin)
-  if (pinError) return { accounts, account: null, error: pinError }
-  const salt = randomSalt()
-  const updated: Account = { ...account, salt, pinHash: hashPin(nextPin, salt), demo: false, failedAttempts: 0, lockedUntil: null }
-  return { accounts: accounts.map((a) => (a.profileId === account.profileId ? updated : a)), account: updated, error: null }
 }

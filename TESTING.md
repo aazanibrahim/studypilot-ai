@@ -8,7 +8,7 @@ Run:
 npm test
 ```
 
-The suite currently has **67 tests**, all passing. It covers the algorithms most likely to
+The suite currently has **66 tests**, all passing. It covers the algorithms most likely to
 silently break:
 
 ### Mastery (`lib/mastery.ts`)
@@ -102,6 +102,9 @@ scores vary with browser and data.
 - Only unexpired tokens issued by Google for this client id are accepted.
 - Only a scrambled account id is stored; name, email and photo never are.
 - One Google account links to one profile; unlinking removes it.
+
+### Email sign-in (`lib/auth.ts`, `lib/emailApi.ts`)
+- Addresses are validated and normalised; a verified email is stored on the account and found case-insensitively.
 
 ### Hard Mode timer (`lib/quiz.ts`)
 - Hard Mode is always timed, at 70% of the normal limit and never under 60 seconds.
@@ -337,4 +340,4 @@ npm run build
 npm run preview
 ```
 
-Expected: 67 passing tests, TypeScript passes, Vite production build completes.
+Expected: 66 passing tests, TypeScript passes, Vite production build completes.

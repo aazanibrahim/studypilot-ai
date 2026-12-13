@@ -687,67 +687,23 @@ describe('google account linking', () => {
   })
 })
 
-describe('email linking and PIN reset (browser side)', () => {
-  it('links one verified email per account and signs in with it', async () => {
-    const { createAccount, linkEmail, unlinkEmail, verifySignIn, validateEmail } = await import('../auth')
-    expect(validateEmail('not-an-email')).not.toBeNull()
-    expect(validateEmail(' Maya@Example.com ')).toBeNull()
-    let accounts = [createAccount('maya', 'maya', '4821'), createAccount('leo', 'leo', '1234')]
-    const linked = linkEmail(accounts, 'maya', ' Maya@Example.com ', now)
-    expect(linked.error).toBeNull()
-    accounts = linked.accounts
-    expect(accounts[0].email).toBe('maya@example.com')
-    expect(accounts[0].emailVerifiedAt).toBe(now.toISOString())
-    expect(linkEmail(accounts, 'leo', 'maya@example.com').error).toMatch(/already linked/)
-    expect(verifySignIn(accounts, 'MAYA@example.com', '4821').result.ok).toBe(true)
-    expect(verifySignIn(accounts, 'nobody@example.com', '4821').result).toMatchObject({ ok: false, reason: 'unknown' })
-    accounts = unlinkEmail(accounts, 'maya')
-    expect(accounts[0].email).toBeUndefined()
-  })
-
-  it('resets a PIN only for a linked email and clears lockout', async () => {
-    const { createAccount, linkEmail, resetPinByEmail, verifySignIn, MAX_ATTEMPTS } = await import('../auth')
-    let accounts = linkEmail([createAccount('aisha', 'aisha', '1111')], 'aisha', 'aisha@example.com').accounts
-    for (let i = 0; i < MAX_ATTEMPTS; i++) accounts = verifySignIn(accounts, 'aisha', '0000').accounts
-    expect(resetPinByEmail(accounts, 'other@example.com', '2222').error).toMatch(/No account/)
-    expect(resetPinByEmail(accounts, 'aisha@example.com', '12').error).not.toBeNull()
-    const reset = resetPinByEmail(accounts, 'aisha@example.com', '2222')
-    expect(reset.error).toBeNull()
-    expect(verifySignIn(reset.accounts, 'aisha', '2222').result.ok).toBe(true)
-    expect(verifySignIn(reset.accounts, 'aisha', '1111').result.ok).toBe(false)
-  })
-})
-
-describe('email codes (server side, local mode)', () => {
-  it('sends a code, limits resends and wrong tries, and accepts it once', async () => {
-    // @ts-expect-error plain JavaScript server module
-    const mail = await import('../../../server/email.mjs')
-    mail._resetEmailState()
-    const t = 1_000_000
-    const [s1, r1] = await mail.sendCode({ email: 'Kid@Example.com', purpose: 'link' }, 'ip1', t)
-    expect(s1).toBe(200)
-    expect(r1).toMatchObject({ sent: false, mode: 'local' })
-    expect(r1.devCode).toMatch(/^\d{6}$/)
-    expect((await mail.sendCode({ email: 'kid@example.com', purpose: 'link' }, 'ip1', t + 1000))[0]).toBe(429)
-    expect((await mail.sendCode({ email: 'nope', purpose: 'link' }, 'ip1', t))[0]).toBe(400)
-    expect(mail.verifyCode({ email: 'kid@example.com', code: r1.devCode, purpose: 'reset' }, t)[0]).toBe(400)
-    const wrong = r1.devCode === '000000' ? '111111' : '000000'
-    expect(mail.verifyCode({ email: 'kid@example.com', code: wrong, purpose: 'link' }, t)[1].error).toMatch(/Wrong code/)
-    expect(mail.verifyCode({ email: 'kid@example.com', code: r1.devCode, purpose: 'link' }, t)).toEqual([200, { verified: true, email: 'kid@example.com' }])
-    expect(mail.verifyCode({ email: 'kid@example.com', code: r1.devCode, purpose: 'link' }, t)[0]).toBe(400)
-  })
-
-  it('expires codes after 10 minutes and locks after 5 wrong tries', async () => {
-    // @ts-expect-error plain JavaScript server module
-    const mail = await import('../../../server/email.mjs')
-    mail._resetEmailState()
-    const t = 5_000_000
-    const [, a] = await mail.sendCode({ email: 'a@example.com', purpose: 'reset' }, 'ip2', t)
-    expect(mail.verifyCode({ email: 'a@example.com', code: a.devCode, purpose: 'reset' }, t + 10 * 60_000 + 1)[1].error).toMatch(/expired/)
-    const [, b] = await mail.sendCode({ email: 'b@example.com', purpose: 'reset' }, 'ip2', t)
-    const wrong = b.devCode === '000000' ? '111111' : '000000'
-    for (let i = 0; i < 5; i++) mail.verifyCode({ email: 'b@example.com', code: wrong, purpose: 'reset' }, t)
-    expect(mail.verifyCode({ email: 'b@example.com', code: b.devCode, purpose: 'reset' }, t)[0]).toBe(400)
+describe('email accounts', () => {
+  it('keeps verified emails when accounts load', async () => {
+    const { loadAccounts, createAccount } = await import('../auth')
+    const store = new Map<string, string>()
+    const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }
+    const original = globalThis.localStorage
+    Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: true })
+    try {
+      const old = { ...createAccount('maya', 'maya', '4821'), email: 'Maya@Example.com', emailVerifiedAt: '2026-12-01T00:00:00Z' }
+      store.set('studypilot:accounts:v1', JSON.stringify({ version: 1, accounts: [old] }))
+      const [loaded] = loadAccounts()
+      expect(loaded.username).toBe('maya')
+      expect(loaded.email).toBe('maya@example.com')
+      expect(loaded.emailVerifiedAt).toBe('2026-12-01T00:00:00Z')
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { value: original, configurable: true })
+    }
   })
 })
 
@@ -781,5 +737,24 @@ describe('deleting an account', () => {
     const { withDemoAccounts } = await import('../auth')
     const remaining = seedAppState().profiles.map((p) => p.id).filter((id) => id !== 'maya')
     expect(withDemoAccounts([], remaining).some((a) => a.username === 'maya')).toBe(false)
+  })
+})
+
+describe('email verification helpers', () => {
+  it('validates and normalises email addresses', async () => {
+    const { normaliseEmail, validateEmail } = await import('../emailApi')
+    expect(normaliseEmail('  Maya@Example.COM ')).toBe('maya@example.com')
+    expect(validateEmail('maya@example.com')).toBeNull()
+    expect(validateEmail('not-an-email')).not.toBeNull()
+    expect(validateEmail('a@b.c')).not.toBeNull()
+  })
+
+  it('stores a verified email on a local account and finds it case-insensitively', async () => {
+    const { createAccount, findByEmail } = await import('../auth')
+    const account = createAccount('maya', 'maya', '1234', false, 'Maya@Example.com')
+    expect(account.email).toBe('maya@example.com')
+    expect(account.emailVerifiedAt).toBeTruthy()
+    expect(findByEmail([account], 'MAYA@EXAMPLE.COM')?.profileId).toBe('maya')
+    expect(findByEmail([account], 'other@example.com')).toBeUndefined()
   })
 })

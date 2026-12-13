@@ -166,10 +166,6 @@ nothing is written back to the child.
   session `studypilot:session:v1`. Kept apart from study data so exports never contain PIN hashes.
   `lib/auth.ts` holds the pure logic; `store/AuthStore.tsx` (`useAuth()`) wraps it and keeps the
   active profile in step with the signed-in account.
-- Email codes: `server/email.mjs` emails a 6-digit code (nodemailer + SMTP from `.env.local`, or local
-  mode that returns the code to the page). Codes live only in server memory, hashed, for 10 minutes.
-  Once verified, the browser records the email on the account so it can be used to sign in and to
-  reset a forgotten PIN.
 - Saves are debounced by ~180 ms and also flushed on unload.
 - `normaliseState()` protects against missing fields, recomputes mastery, resets stale daily pop
   quiz counters and validates the active profile.

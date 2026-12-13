@@ -34,7 +34,7 @@ export const AI_TOOLS: AIToolCredit[] = [
       'Reviewed the project against the GlenTech AI Hackathon guide',
       'Fixed bugs (Hard Mode timer, mobile menu labels, demo coin balance, a date-dependent test)',
       'Added username + PIN sign-in, grouped navigation and this Credits page',
-      'Added Google account linking, email codes with PIN reset, and account deletion',
+      'Added Google account linking, email-code sign-in and account deletion',
     ],
   },
 ]
@@ -56,7 +56,7 @@ export const LIBRARIES: LibraryCredit[] = [
   { name: 'Vitest', licence: 'MIT', usedFor: 'Automated algorithm tests' },
   { name: 'clsx', licence: 'MIT', usedFor: 'Conditional class names' },
   { name: 'Google Identity Services', licence: 'Google APIs Terms', usedFor: 'Optional “Sign in with Google”' },
-  { name: 'Nodemailer', licence: 'MIT-0', usedFor: 'Optional email verification and PIN-reset codes (server only)' },
+  { name: 'Resend (email API)', licence: 'Resend Terms', usedFor: 'Optional email sign-in codes (server only)' },
   { name: 'Ollama + Llama 3.2 1B', licence: 'MIT / Llama 3.2 Community', usedFor: 'Optional local live AI' },
 ]
 

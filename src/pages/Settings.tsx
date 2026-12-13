@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   KeyRound,
   Accessibility, ArrowDown, ArrowUp, Bell, BookOpen, BrainCircuit, Check, ChevronRight, Clock3, Database,
-  Download, Eye, EyeOff, FileJson, Focus, Gauge, GraduationCap, Grid3x3, Image, Info, LayoutDashboard, Moon, Palette,
+  Download, Eye, EyeOff, FileJson, Focus, Gauge, GraduationCap, Grid3x3, Image, Info, LayoutDashboard, Mail, Moon, Palette,
   Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Timer, Trash2,
   Type, Upload, UserRound, Users, Volume2, Wand2, Zap, Monitor, TriangleAlert, Copy, Pencil
 } from 'lucide-react'
@@ -354,6 +354,7 @@ export function SettingsPage() {
                 </div>
               </Card>
               <ChangePinCard />
+              <EmailLinkCard />
               <DeleteAccountCard />
               <Card className="card-pad">
                 <SectionHeader title="Role experiences" description="Each profile has genuinely separate navigation, widgets and settings" icon={<Gauge size={16} />} />
@@ -400,7 +401,6 @@ export function SettingsPage() {
               <Card className="card-pad">
                 <SectionHeader title="Parent controls" description="Read-only access to your linked children" icon={<ShieldCheck size={16} />} />
                 <p className="mt-2 text-[0.7rem] muted leading-relaxed">Parents decide which academic evidence appears in reports. Everything else is read-only: notes, quiz answers and the child’s appearance settings remain private.</p>
-                <p className="mt-2 text-[0.65rem] faint">This is a browser demonstration. Device-wide app blocking needs an installed parental-control tool.</p>
               </Card>
             </>
           ) : null}
@@ -1156,7 +1156,7 @@ function DeleteAccountCard() {
   return (
     <Card className="card-pad">
       <SectionHeader title="Delete account" description="Removes this account and its study data from this device" icon={<Trash2 size={16} />} />
-      <p className="mt-2 text-[0.7rem] muted leading-relaxed">Deletes @{session.username}, its PIN, any linked email or Google account, and all of this profile’s subjects, work, notes, quizzes, grades and settings. Other accounts on this device are not touched. This cannot be undone — export a backup in Data management first if you might want it back.</p>
+      <p className="mt-2 text-[0.7rem] muted leading-relaxed">Deletes @{session.username}, its PIN, any linked Google account, and all of this profile’s subjects, work, notes, quizzes, grades and settings. Other accounts on this device are not touched. This cannot be undone — export a backup in Data management first if you might want it back.</p>
       {account?.demo ? <p className="mt-1 text-[0.65rem] faint">This is a demo account. Settings → Data management → Reset demonstration data brings demo accounts back.</p> : null}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button variant="danger" size="sm" disabled={onlyOne} onClick={() => setOpen(true)}><Trash2 size={12} /> Delete this account</Button>
@@ -1177,10 +1177,32 @@ function DeleteAccountCard() {
   )
 }
 
+function EmailLinkCard() {
+  const { session, accounts, linkEmail, unlinkEmail } = useAuth()
+  const account = accounts.find((a) => a.profileId === session?.profileId)
+  const linked = account?.email
+  return (
+    <Card className="card-pad">
+      <SectionHeader title="Email sign-in" description={linked ? `Verified ${linked}` : 'Optional second way to sign in'} icon={<Mail size={16} />} />
+      {linked ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <span className="badge badge-primary">Verified email</span>
+          <span className="text-[0.7rem] faint">You can use “Email code” on the sign-in screen.</span>
+          <Button variant="ghost" size="sm" onClick={unlinkEmail}>Unlink email</Button>
+        </div>
+      ) : (
+        <div className="mt-3">
+          <p className="mb-2 text-[0.7rem] faint">Verify an email to sign in with a 6-digit code instead of your username and PIN.</p>
+          <EmailCodeForm purpose="link" onVerified={(email) => linkEmail(email)} verifyLabel="Link email" description="We send a 6-digit code to prove you own this inbox. The code expires in 10 minutes." />
+        </div>
+      )}
+      <p className="mt-3 text-[0.62rem] faint">The verified email is stored in this browser&apos;s account list. It is never sent to the AI proxy or included in study-data exports.</p>
+    </Card>
+  )
+}
+
 function ChangePinCard() {
-  const { session, changePin, accounts, linkGoogle, unlinkGoogle, linkEmail, unlinkEmail } = useAuth()
-  const linkedEmail = accounts.find((a) => a.profileId === session?.profileId)?.email
-  const [emailError, setEmailError] = useState<string | null>(null)
+  const { session, changePin, accounts, linkGoogle, unlinkGoogle } = useAuth()
   const googleLinked = accounts.find((a) => a.profileId === session?.profileId)?.googleLinked ?? false
   const [googleError, setGoogleError] = useState<string | null>(null)
   const [current, setCurrent] = useState('')
@@ -1229,30 +1251,6 @@ function ChangePinCard() {
         <p className="mt-2 text-[0.62rem] faint">Privacy: Google tells StudyPilot an account id. StudyPilot scrambles it, saves only that, and discards the name, email and photo. Nothing is sent to a StudyPilot server.</p>
       </div>
 
-      <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
-        <p className="text-sm font-semibold">Email (Gmail or any address)</p>
-        {linkedEmail ? (
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <span className="badge badge-primary">Verified</span>
-            <span className="text-xs font-medium">{linkedEmail}</span>
-            <Button variant="ghost" size="sm" onClick={unlinkEmail}>Remove</Button>
-          </div>
-        ) : (
-          <div className="mt-2">
-            <p className="mb-2 text-[0.7rem] faint">Link an email to sign in with it and to reset a forgotten PIN. We send a 6-digit code to prove it is yours.</p>
-            <EmailCodeForm
-              purpose="link"
-              check={(email) => {
-                const owner = accounts.find((a) => a.email === email.trim().toLowerCase())
-                return owner && owner.profileId !== session?.profileId ? `That email is already linked to @${owner.username}.` : null
-              }}
-              onVerified={(email) => setEmailError(linkEmail(email))}
-            />
-          </div>
-        )}
-        {emailError ? <p className="mt-2 text-xs" style={{ color: 'var(--accent)' }}>{emailError}</p> : null}
-        <p className="mt-2 text-[0.62rem] faint">Privacy: the email is stored only in this browser. It goes to the StudyPilot server once, just so the code can be emailed, and is not kept there. For the hackathon demo, use a team test address — the guide asks teams not to collect real personal data.</p>
-      </div>
     </Card>
   )
 }

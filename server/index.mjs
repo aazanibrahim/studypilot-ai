@@ -14,7 +14,7 @@
  * verified engine. The server does not pretend AI is configured.
  */
 import { createServer } from 'node:http'
-import { EMAIL_CONFIGURED, emailHealth, sendCode, verifyCode } from './email.mjs'
+import { createHash, randomInt, randomBytes, timingSafeEqual } from 'node:crypto'
 
 const PORT = Number(process.env.PORT || 8787)
 const API_KEY = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || ''
@@ -22,6 +22,64 @@ const BASE_URL = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replac
 const MODEL = process.env.AI_MODEL || 'gpt-4o-mini'
 
 const buckets = new Map()
+
+// ── Email verification ───────────────────────────────────────────────────────
+const RESEND_API_KEY = process.env.RESEND_API_KEY || ''
+const EMAIL_FROM = process.env.EMAIL_FROM || 'StudyPilot <onboarding@resend.dev>'
+const EMAIL_CODE_TTL_MS = 10 * 60_000
+const EMAIL_RESEND_COOLDOWN_MS = 60_000
+const EMAIL_CODE_DEV_MODE = process.env.ALLOW_DEV_EMAIL_CODES === 'true' || !RESEND_API_KEY
+const emailCodes = new Map()
+const emailSendLimits = new Map()
+
+function normaliseEmail(value) {
+  return String(value || '').trim().toLowerCase()
+}
+
+function validEmail(email) {
+  return email.length >= 5 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+}
+
+function hashCode(code, salt) {
+  return createHash('sha256').update(`${salt}:${code}`).digest('hex')
+}
+
+function safeEqual(a, b) {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function emailAllowed(email) {
+  const now = Date.now()
+  const limit = emailSendLimits.get(email) || { count: 0, resetAt: now + 15 * 60_000 }
+  if (now > limit.resetAt) {
+    limit.count = 0
+    limit.resetAt = now + 15 * 60_000
+  }
+  if (limit.count >= 4) return false
+  limit.count++
+  emailSendLimits.set(email, limit)
+  return true
+}
+
+async function sendVerificationEmail(email, code, purpose) {
+  if (!RESEND_API_KEY) return 'dev'
+  const label = purpose === 'signin' ? 'sign in' : purpose === 'link' ? 'link your email' : 'finish signing up'
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${RESEND_API_KEY}` },
+    body: JSON.stringify({
+      from: EMAIL_FROM,
+      to: [email],
+      subject: `Your StudyPilot code: ${code}`,
+      text: `Your StudyPilot verification code is ${code}. Enter it to ${label}. It expires in 10 minutes. If you did not request it, ignore this email.`,
+      html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px"><h2 style="margin:0 0 8px">StudyPilot verification</h2><p style="color:#555">Enter this code to ${label}:</p><p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:18px 0">${code}</p><p style="color:#777;font-size:13px">The code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
+    }),
+  })
+  if (!response.ok) throw new Error(`Email provider returned ${response.status}`)
+  return 'email'
+}
 
 function rateLimited(ip) {
   const now = Date.now()
@@ -93,22 +151,77 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host}`)
   const ip = req.socket.remoteAddress || 'unknown'
 
-  if (req.method === 'GET' && url.pathname === '/api/ai/health') {
-    return json(res, 200, { configured: Boolean(API_KEY), model: API_KEY ? MODEL : null, mode: 'server-proxy', live: Boolean(API_KEY) })
+  if (req.method === 'GET' && url.pathname === '/api/auth/email/health') {
+    return json(res, 200, { configured: Boolean(RESEND_API_KEY), devCodes: EMAIL_CODE_DEV_MODE, from: RESEND_API_KEY ? EMAIL_FROM : null })
   }
 
-  if (req.method === 'GET' && url.pathname === '/api/email/health') {
-    return json(res, 200, emailHealth())
-  }
-
-  if (req.method === 'POST' && (url.pathname === '/api/email/send-code' || url.pathname === '/api/email/verify')) {
+  if (req.method === 'POST' && url.pathname === '/api/auth/email/request') {
     try {
-      const body = await readJson(req)
-      const [status, payload] = url.pathname.endsWith('send-code') ? await sendCode(body, ip) : verifyCode(body)
-      return json(res, status, payload)
+      const body = await readJson(req, 4_000)
+      const email = normaliseEmail(body.email)
+      if (!validEmail(email)) return json(res, 400, { error: 'Enter a valid email address.' })
+      if (!emailAllowed(email)) return json(res, 429, { error: 'Too many codes for that email. Wait a few minutes and try again.' })
+      const previous = emailCodes.get(email)
+      if (previous && Date.now() - previous.sentAt < EMAIL_RESEND_COOLDOWN_MS) {
+        return json(res, 429, { error: 'A code was just sent. Wait a minute before requesting another.' })
+      }
+      const purpose = ['signup', 'signin', 'link'].includes(body.purpose) ? body.purpose : 'signup'
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+      const salt = randomBytes(16).toString('hex')
+      emailCodes.set(email, {
+        hash: hashCode(code, salt),
+        salt,
+        purpose,
+        sentAt: Date.now(),
+        expiresAt: Date.now() + EMAIL_CODE_TTL_MS,
+        attempts: 0,
+      })
+      let delivery = 'dev'
+      try {
+        delivery = await sendVerificationEmail(email, code, purpose)
+      } catch (err) {
+        emailCodes.delete(email)
+        console.error('Email delivery failed:', err instanceof Error ? err.message : err)
+        return json(res, 502, { error: 'The verification email could not be sent. Try again shortly.' })
+      }
+      return json(res, 200, {
+        ok: true,
+        delivery,
+        expiresIn: Math.round(EMAIL_CODE_TTL_MS / 1000),
+        ...(delivery === 'dev' && EMAIL_CODE_DEV_MODE ? { devCode: code } : {}),
+      })
     } catch {
       return json(res, 400, { error: 'Invalid request.' })
     }
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/auth/email/verify') {
+    try {
+      const body = await readJson(req, 4_000)
+      const email = normaliseEmail(body.email)
+      const code = String(body.code || '').replace(/\D/g, '')
+      if (!validEmail(email) || code.length !== 6) return json(res, 400, { error: 'Enter the 6-digit code from the email.' })
+      const entry = emailCodes.get(email)
+      if (!entry || entry.expiresAt < Date.now()) {
+        emailCodes.delete(email)
+        return json(res, 400, { error: 'That code has expired. Request a new one.' })
+      }
+      entry.attempts++
+      if (entry.attempts > 6) {
+        emailCodes.delete(email)
+        return json(res, 429, { error: 'Too many wrong codes. Request a new one.' })
+      }
+      const matches = safeEqual(entry.hash, hashCode(code, entry.salt))
+      if (!matches) return json(res, 400, { error: 'That code is not correct.' })
+      emailCodes.delete(email)
+      return json(res, 200, { ok: true, email, verifiedAt: new Date().toISOString() })
+    } catch {
+      return json(res, 400, { error: 'Invalid request.' })
+    }
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/ai/health') {
+    return json(res, 200, { configured: Boolean(API_KEY), model: API_KEY ? MODEL : null, mode: 'server-proxy', live: Boolean(API_KEY) })
   }
 
   if (req.method === 'POST' && url.pathname === '/api/ai/chat') {
@@ -161,5 +274,4 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`StudyPilot AI proxy listening on http://127.0.0.1:${PORT}`)
   console.log(API_KEY ? `Live mode configured with ${MODEL}. The key is never sent to the browser.` : 'No AI_API_KEY configured — /api/ai/health reports live mode as disabled.')
-  console.log(EMAIL_CONFIGURED ? 'Email codes: sending through SMTP.' : 'Email codes: local mode (no SMTP_USER/SMTP_PASS) — codes are printed here instead of emailed.')
 })

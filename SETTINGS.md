@@ -31,7 +31,7 @@ reminder categories, which belong to student tasks.
   widgets and learning difficulty. Academic data is preserved.
 - Teacher/classroom and parent/child context is available from their own pages.
 - **Sign-in & PIN:** shows the signed-in username and lets the user change their PIN.
-- **Delete account:** removes the signed-in account, its PIN, linked email/Google and all of that
+- **Delete account:** removes the signed-in account, its PIN, linked Google id and email, and all of that
   profile’s study data from this browser. It asks the user to type the username and enter the PIN,
   is refused for the last account on the device, and cannot be undone (export a backup first).
   Reset demonstration data brings deleted demo accounts back.

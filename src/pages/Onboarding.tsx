@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { toast, useApp, type OnboardingInput } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
+import { EmailCodeForm } from '../components/EmailCodeForm'
 import { normaliseUsername, validatePin, validateUsername } from '../lib/auth'
 import type { Role } from '../types'
 import { AVATARS, SUBJECT_PRESETS } from '../data/seed'
@@ -74,10 +75,12 @@ export function Onboarding() {
   const [username, setUsername] = useState('')
   const [pin, setPin] = useState('')
   const [pinConfirm, setPinConfirm] = useState('')
+  const [verifiedEmail, setVerifiedEmail] = useState('')
   const usernameError = username ? validateUsername(username) ?? (accounts.some((a) => a.username === normaliseUsername(username)) ? 'That username is already used on this device.' : null) : null
   const pinError = pin ? validatePin(pin) : null
   const confirmError = pinConfirm && pinConfirm !== pin ? 'PINs do not match.' : null
-  const credentialsReady = Boolean(username && pin && pinConfirm && !usernameError && !pinError && !confirmError)
+  const emailReady = !signingUp || Boolean(verifiedEmail)
+  const credentialsReady = Boolean(username && pin && pinConfirm && !usernameError && !pinError && !confirmError && emailReady)
   // Leave sign-up: back to the sign-in screen, or back into the app when adding a profile while signed in.
   const leave = () => (signingUp ? cancelSignUp() : finishOnboarding())
   const navigate = useNavigate()
@@ -141,7 +144,7 @@ export function Onboarding() {
       leaderboardOptIn: isStudent ? leaderboard : false,
     }
     const profileId = completeOnboarding(input)
-    const error = register(profileId, username, pin)
+    const error = register(profileId, username, pin, verifiedEmail || undefined)
     if (error) toast(error, 'warning')
     navigate('/')
   }
@@ -243,18 +246,23 @@ export function Onboarding() {
                   <p className="text-sm font-semibold">Create your sign-in</p>
                   <p className="mt-0.5 text-[0.7rem] faint">You will use this username and PIN to open your study space on this device.</p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <Field label="Username" hint={usernameError ?? '3–20 letters, numbers, . or _'}>
+                    <Field label="Username" hint={usernameError ?? '3-20 letters, numbers, . or _'}>
                       <Input value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} placeholder="e.g. studyfox" maxLength={20} autoComplete="username" aria-invalid={Boolean(usernameError)} />
                     </Field>
-                    <Field label="PIN" hint={pinError ?? '4–6 digits'}>
+                    <Field label="PIN" hint={pinError ?? '4-6 digits'}>
                       <Input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••" autoComplete="new-password" aria-invalid={Boolean(pinError)} />
                     </Field>
                     <Field label="Repeat PIN" hint={confirmError ?? ' '}>
                       <Input type="password" inputMode="numeric" value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••" autoComplete="new-password" aria-invalid={Boolean(confirmError)} />
                     </Field>
                   </div>
+                  {signingUp ? (
+                    <div className="mt-3">
+                      <EmailCodeForm purpose="signup" onVerified={(email) => { setVerifiedEmail(email); return null }} onReset={() => setVerifiedEmail('')} description="Verify your email before the account is created. We send a 6-digit code; it expires in 10 minutes." />
+                    </div>
+                  ) : null}
                 </div>
-                <p className="mt-4 flex items-start gap-1.5 text-[0.68rem] faint"><ShieldCheck size={12} className="mt-0.5 flex-shrink-0" /> Use a nickname and a made-up practice PIN — never one you use anywhere else. Accounts stay on this device, and the PIN is stored only as a scrambled hash.</p>
+                <p className="mt-4 flex items-start gap-1.5 text-[0.68rem] faint"><ShieldCheck size={12} className="mt-0.5 flex-shrink-0" /> Use a nickname and a made-up practice PIN - never one you use anywhere else. Accounts stay on this device, and the PIN is stored only as a scrambled hash.{signingUp ? ' A verified email is stored for email-code sign-in.' : ''}</p>
               </>
             ) : null}
 

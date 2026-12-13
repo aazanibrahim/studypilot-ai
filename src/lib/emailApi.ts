@@ -1,57 +1,61 @@
-/** Browser client for the StudyPilot server's email-code endpoints (server/email.mjs). */
+export type EmailPurpose = 'signup' | 'signin' | 'link'
 
-export type EmailPurpose = 'link' | 'reset'
-
-export interface EmailHealth {
-  available: boolean
-  /** "smtp" sends real emails; "local" shows the code on screen (no SMTP configured). */
-  mode: 'smtp' | 'local' | 'offline'
-}
-
-export interface SendCodeResult {
-  error: string | null
-  /** Only in local mode: the code, shown on screen because no email was sent. */
+export interface EmailCodeRequest {
+  ok: boolean
+  message?: string
   devCode?: string
-  mode?: 'smtp' | 'local'
+  delivery?: 'email' | 'dev'
+  expiresIn?: number
 }
 
-const OFFLINE = 'Email codes need the StudyPilot server. Start it with "npm run dev:live" (or "npm run server").'
+const OFFLINE_MESSAGE = 'Email verification needs the local server. Start the app with npm run dev:live.'
 
-async function post(path: string, body: unknown): Promise<{ status: number; data: Record<string, unknown> }> {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  const data = await res.json().catch(() => ({}))
-  return { status: res.status, data }
-}
-
-export async function emailHealth(): Promise<EmailHealth> {
+async function post(path: string, body: unknown): Promise<Record<string, unknown>> {
+  let response: Response
   try {
-    const res = await fetch('/api/email/health', { headers: { Accept: 'application/json' } })
-    if (!res.ok) return { available: false, mode: 'offline' }
-    const data = await res.json()
-    return { available: true, mode: data.mode === 'smtp' ? 'smtp' : 'local' }
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
   } catch {
-    return { available: false, mode: 'offline' }
+    throw new Error(OFFLINE_MESSAGE)
+  }
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Email verification failed. Try again.')
+  return data
+}
+
+export function normaliseEmail(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+export function validateEmail(value: string): string | null {
+  const email = normaliseEmail(value)
+  if (email.length < 5 || email.length > 254) return 'Enter a valid email address.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Enter a valid email address.'
+  return null
+}
+
+export async function requestEmailCode(email: string, purpose: EmailPurpose): Promise<EmailCodeRequest> {
+  try {
+    const data = await post('/api/auth/email/request', { email: normaliseEmail(email), purpose })
+    return {
+      ok: true,
+      devCode: typeof data.devCode === 'string' ? data.devCode : undefined,
+      delivery: data.delivery === 'dev' ? 'dev' : 'email',
+      expiresIn: typeof data.expiresIn === 'number' ? data.expiresIn : 600,
+    }
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : 'Could not send the code.' }
   }
 }
 
-export async function sendEmailCode(email: string, purpose: EmailPurpose): Promise<SendCodeResult> {
+export async function verifyEmailCode(email: string, code: string): Promise<{ ok: boolean; message?: string }> {
   try {
-    const { status, data } = await post('/api/email/send-code', { email, purpose })
-    if (status === 404 || status >= 500 && !data.error) return { error: OFFLINE }
-    if (status !== 200) return { error: typeof data.error === 'string' ? data.error : 'The code could not be sent.' }
-    return { error: null, mode: data.mode === 'smtp' ? 'smtp' : 'local', devCode: typeof data.devCode === 'string' ? data.devCode : undefined }
-  } catch {
-    return { error: OFFLINE }
-  }
-}
-
-export async function verifyEmailCode(email: string, code: string, purpose: EmailPurpose): Promise<string | null> {
-  try {
-    const { status, data } = await post('/api/email/verify', { email, code, purpose })
-    if (status === 404) return OFFLINE
-    if (status !== 200 || data.verified !== true) return typeof data.error === 'string' ? data.error : 'That code did not work.'
-    return null
-  } catch {
-    return OFFLINE
+    await post('/api/auth/email/verify', { email: normaliseEmail(email), code })
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : 'Could not verify the code.' }
   }
 }

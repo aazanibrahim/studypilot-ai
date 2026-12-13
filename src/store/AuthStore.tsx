@@ -4,14 +4,12 @@ import {
   changePin as changePinPure,
   createAccount,
   findAccount,
+  findByEmail,
   findByGoogle,
   googleIdHash,
   linkGoogle as linkGooglePure,
   parseGoogleCredential,
   unlinkGoogle as unlinkGooglePure,
-  linkEmail as linkEmailPure,
-  unlinkEmail as unlinkEmailPure,
-  resetPinByEmail,
   loadAccounts,
   loadSession,
   saveAccounts,
@@ -24,6 +22,7 @@ import {
   type Session,
   type SignInResult,
 } from '../lib/auth'
+import { normaliseEmail, validateEmail } from '../lib/emailApi'
 
 export interface PublicAccount {
   profileId: string
@@ -45,20 +44,20 @@ interface AuthContextValue {
   cancelSignUp: () => void
   signIn: (username: string, pin: string) => SignInResult
   /** Links a username + PIN to a profile and signs in. Returns an error message or null. */
-  register: (profileId: string, username: string, pin: string) => string | null
+  register: (profileId: string, username: string, pin: string, email?: string) => string | null
   signOut: () => void
   changePin: (currentPin: string, nextPin: string) => string | null
   usernameFor: (profileId: string) => string | undefined
+  /** Signs in with a verified email address. Returns an error message or null. */
+  signInWithEmail: (email: string) => string | null
+  /** Links the signed-in account to a verified email. Returns an error message or null. */
+  linkEmail: (email: string) => string | null
+  unlinkEmail: () => void
   /** Signs in with a Google ID token. Returns an error message or null. */
   signInWithGoogle: (credential: string) => string | null
   /** Links the signed-in account to a Google account. Returns an error message or null. */
   linkGoogle: (credential: string) => string | null
   unlinkGoogle: () => void
-  /** Records a verified email on the signed-in account. Call only after the code was verified. */
-  linkEmail: (email: string) => string | null
-  unlinkEmail: () => void
-  /** Sets a new PIN for the account with this verified email and signs in. Call only after the code was verified. */
-  resetPinWithEmail: (email: string, nextPin: string) => string | null
   /** Deletes the signed-in account and its study data after checking its PIN. Returns an error message or null. */
   deleteAccount: (pin: string) => string | null
 }
@@ -124,19 +123,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result
   }, [accounts, persistAccounts, startSession, state.profiles])
 
-  const register = useCallback((profileId: string, username: string, pin: string): string | null => {
+  const register = useCallback((profileId: string, username: string, pin: string, email?: string): string | null => {
     const usernameError = validateUsername(username)
     if (usernameError) return usernameError
     const pinError = validatePin(pin)
     if (pinError) return pinError
+    const emailProblem = email ? validateEmail(email) : null
+    if (emailProblem) return emailProblem
+    const normalizedEmail = email ? normaliseEmail(email) : undefined
     const current = loadAccounts()
     if (findAccount(current, username)) return 'That username is already used on this device.'
+    if (normalizedEmail && findByEmail(current, normalizedEmail)) return 'That email is already linked to another account on this device.'
     if (current.some((a) => a.profileId === profileId)) return 'This profile already has an account.'
-    const account = createAccount(profileId, username, pin)
+    const account = createAccount(profileId, username, pin, false, normalizedEmail)
     persistAccounts([...current, account])
     startSession(account)
     return null
   }, [persistAccounts, startSession])
+
+  const signInWithEmail = useCallback((email: string): string | null => {
+    const account = findByEmail(loadAccounts(), normaliseEmail(email))
+    if (!account) return 'No StudyPilot account uses that email on this device. Create an account first.'
+    if (!state.profiles.some((p) => p.id === account.profileId)) return 'This account’s study data is no longer on this device.'
+    startSession(account)
+    toast(`Signed in as @${account.username}.`, 'success')
+    return null
+  }, [startSession, state.profiles])
+
+  const linkEmail = useCallback((email: string): string | null => {
+    if (!session) return 'Sign in first.'
+    const problem = validateEmail(email)
+    if (problem) return problem
+    const normalizedEmail = normaliseEmail(email)
+    const current = loadAccounts()
+    const owner = findByEmail(current, normalizedEmail)
+    if (owner && owner.profileId !== session.profileId) return `That email is already linked to @${owner.username}.`
+    const next = current.map((a) => a.profileId === session.profileId ? { ...a, email: normalizedEmail, emailVerifiedAt: new Date().toISOString() } : a)
+    persistAccounts(next)
+    toast('Email verified and linked to this account.', 'success')
+    return null
+  }, [session, persistAccounts])
+
+  const unlinkEmail = useCallback(() => {
+    if (!session) return
+    const next = loadAccounts().map((a) => {
+      if (a.profileId !== session.profileId) return a
+      const { email: _email, emailVerifiedAt: _at, ...rest } = a
+      return rest
+    })
+    persistAccounts(next)
+    toast('Email unlinked.', 'info')
+  }, [session, persistAccounts])
 
   const signOut = useCallback(() => {
     saveSession(null)
@@ -183,31 +220,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast('Google account unlinked.', 'info')
   }, [session, persistAccounts])
 
-  const linkEmail = useCallback((email: string): string | null => {
-    if (!session) return 'Sign in first.'
-    const { accounts: next, error } = linkEmailPure(loadAccounts(), session.profileId, email)
-    if (error) return error
-    persistAccounts(next)
-    toast('Email verified and linked. You can sign in with it and reset your PIN.', 'success')
-    return null
-  }, [session, persistAccounts])
-
-  const unlinkEmail = useCallback(() => {
-    if (!session) return
-    persistAccounts(unlinkEmailPure(loadAccounts(), session.profileId))
-    toast('Email removed from this account.', 'info')
-  }, [session, persistAccounts])
-
-  const resetPinWithEmail = useCallback((email: string, nextPin: string): string | null => {
-    const { accounts: next, account, error } = resetPinByEmail(loadAccounts(), email, nextPin)
-    if (error || !account) return error ?? 'PIN could not be reset.'
-    if (!state.profiles.some((p) => p.id === account.profileId)) return 'This account’s study data is no longer on this device.'
-    persistAccounts(next)
-    startSession(account)
-    toast(`PIN reset. Signed in as @${account.username}.`, 'success')
-    return null
-  }, [persistAccounts, startSession, state.profiles])
-
   const deleteAccount = useCallback((pin: string): string | null => {
     if (!session) return 'Sign in first.'
     const stored = loadAccounts()
@@ -237,14 +249,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     changePin,
     usernameFor: (profileId: string) => accounts.find((a) => a.profileId === profileId)?.username,
+    signInWithEmail,
+    linkEmail,
+    unlinkEmail,
     signInWithGoogle,
     linkGoogle,
     unlinkGoogle,
-    linkEmail,
-    unlinkEmail,
-    resetPinWithEmail,
     deleteAccount,
-  }), [session, accounts, signingUp, signIn, register, signOut, changePin, signInWithGoogle, linkGoogle, unlinkGoogle, linkEmail, unlinkEmail, resetPinWithEmail, deleteAccount])
+  }), [session, accounts, signingUp, signIn, register, signOut, changePin, signInWithEmail, linkEmail, unlinkEmail, signInWithGoogle, linkGoogle, unlinkGoogle, deleteAccount])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

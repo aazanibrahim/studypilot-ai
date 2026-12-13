@@ -50,7 +50,7 @@ npm run dev          # development server (offline AI unless proxy running)
 npm run dev:live     # local Ollama AI proxy + frontend together
 npm run build        # TypeScript check + production build
 npm run preview      # preview the production build
-npm test             # 67 automated tests (algorithms, sign-in, Google + email linking, accounts)
+npm test             # 66 automated tests (algorithms, sign-in, Google + email, accounts)
 npm run server       # optional secure live-AI proxy (port 8787)
 ```
 
@@ -71,28 +71,21 @@ npm run server       # optional secure live-AI proxy (port 8787)
 StudyPilot keeps only a scrambled Google account id. The name, email and photo Google provides are
 discarded and never stored, which keeps the app within the hackathon's sample-data rule.
 
-### Link an email (Gmail or any address) and reset a forgotten PIN
+### Sign in with an email code
 
-Works like an activation email: StudyPilot emails a 6-digit code, and typing it proves the address
-is yours. After that you can sign in with the email instead of the username, and **Forgot PIN?** on
-the sign-in screen emails a code to set a new PIN.
+1. Run the app with `npm run dev:live` (or `npm run server` next to `npm run dev`). The codes come
+   from the small Node server, never from the browser.
+2. Sign in with username + PIN, open **Settings → Account & profile → Email sign-in**, enter an
+   address and type the 6-digit code. After that, **Email code** on the sign-in screen opens that
+   account without the PIN.
+3. To send real emails, add a [Resend](https://resend.com) API key to `.env.local`
+   (`RESEND_API_KEY=…`, optionally `EMAIL_FROM=…`). Without a key the server runs in **dev mode**:
+   nothing is emailed and the page shows the code, so the flow can be demonstrated offline.
 
-1. Run the app with `npm run dev:live` (or `npm run server` next to `npm run dev`) — the codes
-   come from the small Node server, never from the browser.
-2. To send real emails through Gmail, create an **App password** (Google Account → Security →
-   2-Step Verification → App passwords) and add to `.env.local`:
-   ```
-   SMTP_USER=yourname@gmail.com
-   SMTP_PASS=abcdefghijklmnop
-   ```
-   Without these the server runs in **local mode**: no email is sent and the page shows the code,
-   clearly labelled, so the flow can be demonstrated offline.
-3. Sign in, open **Settings → Account & profile → Email**, enter the address and type the code.
-
-Codes expire after 10 minutes, allow 5 tries, can be resent once a minute (5 per hour per address)
-and are kept only in the server's memory. The verified email is stored only in that browser's
-account list — there is still no online account database, so it does not sync between devices.
-For the hackathon demo use a team test address: the guide asks teams not to collect real personal data.
+Codes expire after 10 minutes, can be requested once a minute (4 per 15 minutes per address) and
+are kept hashed in the server's memory only. The verified email is stored only in that browser's
+account list, never in study-data exports. For the hackathon demo use a team test address: the
+guide asks teams not to collect real personal data.
 
 ## What is included
 
@@ -193,8 +186,8 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
 - **Google sign-in:** optional and off until `VITE_GOOGLE_CLIENT_ID` is set. It is for linking an
   existing account, not creating one. Without a server the Google token's signature is not
   verified, so it is as trustworthy as the device-local PIN, no more.
-- **Sign-in:** accounts and PINs exist only in this browser. There is no account server or
-  cross-device login; a PIN can be reset only through an email linked with a verified code. A 4–6 digit PIN stops casual access on a shared device; it is not strong
+- **Sign-in:** accounts and PINs exist only in this browser. There is no server, PIN reset
+  or cross-device login. A 4–6 digit PIN stops casual access on a shared device; it is not strong
   security.
 - **Multiplayer:** this is a single-browser demonstration. There is no real cross-device
   multiplayer accounts system. The leaderboard and community use stored fictional profiles.
