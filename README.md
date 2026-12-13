@@ -35,7 +35,7 @@ On first launch you see the **sign-in screen**:
    | `daniel` | Daniel Rivera · Teacher |
    | `jordan` | Jordan Chen · Parent |
 
-2. **Create an account** — pick a username and a 4–6 digit PIN, then complete the 5-step
+2. **Create an account** — pick a username and a 4–32 character PIN, then complete the 5-step
    onboarding (grade, subjects, learning preferences, reminders, pop quizzes, theme, privacy).
 
 Switch accounts or sign out from the **avatar menu** in the top-right; switching asks for that
@@ -50,7 +50,7 @@ npm run dev          # development server (offline AI unless proxy running)
 npm run dev:live     # local Ollama AI proxy + frontend together
 npm run build        # TypeScript check + production build
 npm run preview      # preview the production build
-npm test             # 66 automated tests (algorithms, sign-in, Google + email, accounts)
+npm test             # 71 automated tests (algorithms, sign-in, Google + email, accounts)
 npm run server       # optional secure live-AI proxy (port 8787)
 ```
 
@@ -146,6 +146,10 @@ To use a hosted OpenAI-compatible provider instead, set `AI_API_KEY`, `AI_BASE_U
   pictures, unlock and customise a hand-drawn layered character (outfits, hats, glasses, props
   and backgrounds), recolour skin, hair, outfit and accent, apply coordinated sets, and buy a
   pass to view fictional peer characters.
+- **Explainable plan** — every block in Today’s study plan has a **Why this?** list of the
+  scored reasons behind it, and **How was this chosen?** explains the time budget and the limits.
+- **Start here card** — a new student sees three steps (add subjects, add homework, take a quiz)
+  that tick off from their real data and disappear when done.
 - **Flexible daily goals** — track the dashboard goal by study minutes, coins earned or quizzes
   completed. The planner still uses the study-time window independently.
 
@@ -191,7 +195,7 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
   existing account, not creating one. Without a server the Google token's signature is not
   verified, so it is as trustworthy as the device-local PIN, no more.
 - **Sign-in:** accounts and PINs exist only in this browser. There is no server, PIN reset
-  or cross-device login. A 4–6 digit PIN stops casual access on a shared device; it is not strong
+  or cross-device login. A 4–32 character PIN stops casual access on a shared device; it is not strong
   security.
 - **Multiplayer:** this is a single-browser demonstration. There is no real cross-device
   multiplayer accounts system. The leaderboard and community use stored fictional profiles.

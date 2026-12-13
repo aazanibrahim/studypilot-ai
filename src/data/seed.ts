@@ -468,6 +468,7 @@ function studentProfile(id: string, name: string, avatar: string, grade: number 
         defaultPage: '/',
         showConfetti: true,
         dense: g >= 10,
+        startHereDismissed: false,
       },
       study: {
         dailyGoalMinutes: g <= 3 ? 20 : g <= 6 ? 40 : g <= 9 ? 60 : 90,

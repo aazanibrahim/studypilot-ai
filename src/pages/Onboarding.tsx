@@ -25,7 +25,7 @@ import {
 import { toast, useApp, type OnboardingInput } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
 import { EmailCodeForm } from '../components/EmailCodeForm'
-import { normaliseUsername, validatePin, validateUsername } from '../lib/auth'
+import { normaliseUsername, PIN_MAX_LENGTH, validatePin, validateUsername } from '../lib/auth'
 import type { Role } from '../types'
 import { AVATARS, SUBJECT_PRESETS } from '../data/seed'
 import { FREE_AVATARS } from '../data/shop'
@@ -249,11 +249,11 @@ export function Onboarding() {
                     <Field label="Username" hint={usernameError ?? '3-20 letters, numbers, . or _'}>
                       <Input value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} placeholder="e.g. studyfox" maxLength={20} autoComplete="username" aria-invalid={Boolean(usernameError)} />
                     </Field>
-                    <Field label="PIN" hint={pinError ?? '4-6 digits'}>
-                      <Input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••" autoComplete="new-password" aria-invalid={Boolean(pinError)} />
+                    <Field label="PIN" hint={pinError ?? '4–32 characters, letters or symbols allowed'}>
+                      <Input type="password" value={pin} onChange={(e) => setPin(e.target.value.slice(0, PIN_MAX_LENGTH))} placeholder="PIN or passphrase" maxLength={PIN_MAX_LENGTH} autoComplete="new-password" aria-invalid={Boolean(pinError)} />
                     </Field>
                     <Field label="Repeat PIN" hint={confirmError ?? ' '}>
-                      <Input type="password" inputMode="numeric" value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••" autoComplete="new-password" aria-invalid={Boolean(confirmError)} />
+                      <Input type="password" value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.slice(0, PIN_MAX_LENGTH))} placeholder="repeat" maxLength={PIN_MAX_LENGTH} autoComplete="new-password" aria-invalid={Boolean(confirmError)} />
                     </Field>
                   </div>
                   {signingUp ? (

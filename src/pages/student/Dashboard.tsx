@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -25,15 +25,17 @@ import {
 } from 'lucide-react'
 import { useApp } from '../../store/AppStore'
 import type { MasteryEntry, Task } from '../../types'
-import { computePriorities, studyStreak, weeklyStudyMinutes } from '../../lib/priority'
+import type { PlanFactor } from '../../lib/priority'
+import { computePriorities, explainBudget, studyStreak, weeklyStudyMinutes } from '../../lib/priority'
 import { dueRevisionTopics, subjectMastery, weakTopics as getWeakTopics } from '../../lib/mastery'
 import { overallAverage } from '../../lib/grades'
 import { computeLeaderboard } from '../../lib/leaderboard'
 import { averageAccuracy } from '../../lib/ai'
 import { dailyGoalProgress } from '../../lib/economy'
+import { showStartHere, startHereSteps } from '../../lib/startHere'
 import { achievementById, levelForXp } from '../../lib/achievements'
 import { addDays, cx, formatDate, gradeToStage, greeting, minutesLabel, relativeDay, STAGE_META } from '../../lib/utils'
-import { Avatar, Button, Card, EmptyState, Progress, Ring, SectionHeader, Stat, SubjectIcon } from '../../components/ui'
+import { Avatar, Button, Card, EmptyState, Modal, Progress, Ring, SectionHeader, Stat, SubjectIcon } from '../../components/ui'
 import { WidgetGrid } from '../../components/WidgetGrid'
 import { ExamCountdown, MasteryBar, MiniCalendar, SectionLink, StreakStars, TaskRow } from '../../components/study'
 
@@ -67,6 +69,8 @@ export function StudentDashboard() {
   const welcome = greeting(now)
   const stageMeta = STAGE_META[stage]
   const displayDays = stage === 'junior' ? 3 : 5
+  const [whyOpen, setWhyOpen] = useState(false)
+  const [expandedWhy, setExpandedWhy] = useState<string | null>(null)
   const recommendations = weak.slice(0, prefs.ai.recommendationFrequency === 'high' ? 4 : prefs.ai.recommendationFrequency === 'low' ? 2 : 3)
 
   const widgetLabels: Record<string, string> = {
@@ -144,6 +148,8 @@ export function StudentDashboard() {
         </div>
       ) : null}
 
+      {showStartHere(activeStudent, prefs.dashboard.startHereDismissed) ? <StartHereCard /> : null}
+
       <WidgetGrid
         widgets={prefs.dashboard.widgets}
         labels={widgetLabels}
@@ -151,6 +157,36 @@ export function StudentDashboard() {
         onReset={() => resetCategory('dashboard')}
         renderWidget={renderWidget}
       />
+
+      <Modal open={whyOpen} onClose={() => setWhyOpen(false)} size="lg" title="Why this plan?" description="Every block comes from your own deadlines, quiz answers and settings. Nothing is random.">
+        <div className="space-y-4 text-xs">
+          <section>
+            <p className="field-label">1. How much time today</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 muted">{explainBudget(activeProfile, now).map((line) => <li key={line}>{line}</li>)}</ul>
+          </section>
+          <section>
+            <p className="field-label">2. What fills that time</p>
+            <p className="mt-1 muted leading-relaxed">Work with a deadline is scored first (deadline + task type + your priority). Scores under 35 wait for another day. Then weak topics from your quiz answers get short revision blocks, lowest mastery first. Mastery needs at least 3 answers, so StudyPilot never guesses.</p>
+            {priorities.plan.length ? (
+              <div className="mt-2 space-y-2">
+                {priorities.plan.map((item) => (
+                  <div key={item.id} className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border)' }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold truncate"><span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />{item.title}</p>
+                      <span className="badge flex-shrink-0">{minutesLabel(item.minutes)}</span>
+                    </div>
+                    <FactorList factors={item.factors} />
+                  </div>
+                ))}
+              </div>
+            ) : <p className="mt-1 faint">No blocks yet. Add a task or take a quiz to give the plan something to work with.</p>}
+          </section>
+          <section className="rounded-lg border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--primary-faint)' }}>
+            <p className="font-semibold">Limits</p>
+            <p className="mt-1 muted leading-relaxed">This is a rule-based estimate. It only sees what is in StudyPilot: not work from other apps, how you feel today, or what your teacher said in class. If a block looks wrong, change the task’s priority or date, or flag a topic in Settings, and the plan updates straight away.</p>
+          </section>
+        </div>
+      </Modal>
 
       <p className="text-center text-[0.62rem] faint pb-2">
         StudyPilot is a demonstration student space. Recommendations use your stored learning evidence, not random content. AI can make mistakes — verify before relying on it.
@@ -250,6 +286,41 @@ export function StudentDashboard() {
     )
   }
 
+  function StartHereCard() {
+    const steps = startHereSteps(activeStudent)
+    const doneCount = steps.filter((step) => step.done).length
+    const links: Record<string, string> = { subjects: '/subjects', work: '/work?new=homework', quiz: activeStudent.subjects.length ? quizLink() : '/learn' }
+    const nextId = steps.find((step) => !step.done)?.id
+    return (
+      <Card className="card-pad" style={{ borderColor: 'color-mix(in srgb, var(--primary) 35%, var(--border))' }}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="eyebrow">Start here · {doneCount} of {steps.length} done</p>
+            <h2 className="mt-1 text-lg font-semibold">{stage === 'junior' ? 'Three small steps to get going' : 'Set up your study space in three steps'}</h2>
+            <p className="mt-0.5 text-xs faint">After these, StudyPilot plans your day from your own work and answers.</p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => updatePrefs('dashboard', { startHereDismissed: true })}>Hide</Button>
+        </div>
+        <Progress value={(doneCount / steps.length) * 100} className="mt-3" />
+        <ol className="mt-3 grid gap-2 sm:grid-cols-3">
+          {steps.map((step, i) => (
+            <li key={step.id}>
+              <Link to={links[step.id]} className={cx('flex h-full items-start gap-2.5 rounded-lg border p-3 transition-colors hover:border-[color:var(--primary)]', step.done && 'opacity-60')} style={{ borderColor: step.id === nextId ? 'var(--primary)' : 'var(--border)', background: step.id === nextId ? 'var(--primary-faint)' : undefined }}>
+                <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold" style={{ background: step.done ? 'var(--primary)' : 'var(--surface-2, var(--border))', color: step.done ? 'var(--primary-contrast)' : 'var(--text)' }}>
+                  {step.done ? <CheckCircle2 size={14} /> : i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className={cx('block text-xs font-semibold', step.done && 'line-through')}>{step.title}</span>
+                  <span className="mt-0.5 block text-[0.66rem] faint leading-snug">{step.done ? 'Done' : step.detail}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    )
+  }
+
   function TodayWidget() {
     return (
       <Card className="card-pad h-full">
@@ -269,12 +340,16 @@ export function StudentDashboard() {
                     <span className="badge flex-shrink-0" style={{ fontSize: '0.6rem' }}>{minutesLabel(item.minutes)}</span>
                   </div>
                   <p className={cx('mt-0.5 text-[0.66rem] faint leading-snug', stage === 'junior' && 'line-clamp-1')}>{stage === 'junior' ? `${item.subjectName} · a small step that counts` : item.reason}</p>
+                  <button type="button" onClick={() => setExpandedWhy(expandedWhy === item.id ? null : item.id)} aria-expanded={expandedWhy === item.id} className="mt-1 text-[0.64rem] font-semibold" style={{ color: 'var(--primary)' }}>
+                    {expandedWhy === item.id ? 'Hide why' : 'Why this?'}
+                  </button>
+                  {expandedWhy === item.id ? <FactorList factors={item.factors} /> : null}
                 </div>
               </div>
             ))}
             <div className="mt-3 flex items-center justify-between text-[0.68rem] faint">
               <span>{priorities.allocated} of {priorities.budget} minutes planned</span>
-              <Link to="/?focus=plan" className="font-semibold" style={{ color: 'var(--primary)' }}>Why? <ChevronRight size={11} className="inline" /></Link>
+              <button type="button" onClick={() => setWhyOpen(true)} className="font-semibold" style={{ color: 'var(--primary)' }}>How was this chosen? <ChevronRight size={11} className="inline" /></button>
             </div>
           </div>
         ) : (
@@ -326,7 +401,7 @@ export function StudentDashboard() {
               <Button size="sm" className="flex-1" onClick={() => navigate(top.mastery === null ? `/quiz?subjectId=${top.subjectId}&topics=${top.topicKey}&count=5&difficulty=standard&mode=practice&ranked=1` : quizLink(top.subjectId, top.topicKey))}>
                 {top.mastery === null ? 'Baseline check' : 'Practise this'}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => navigate('/progress')}>See why</Button>
+              <Button size="sm" variant="ghost" onClick={() => setWhyOpen(true)}>See why</Button>
             </div>
           </>
         ) : (
@@ -547,6 +622,23 @@ export function StudentDashboard() {
       </Card>
     )
   }
+}
+
+function FactorList({ factors }: { factors: PlanFactor[] }) {
+  const total = factors.reduce((sum, f) => sum + (f.points ?? 0), 0)
+  return (
+    <ul className="mt-1.5 space-y-1">
+      {factors.map((factor) => (
+        <li key={factor.label} className="flex items-start justify-between gap-2 text-[0.66rem] leading-snug">
+          <span><span className="font-semibold">{factor.label}:</span> <span className="muted">{factor.detail}</span></span>
+          {factor.points !== undefined ? <span className="badge flex-shrink-0" style={{ fontSize: '0.58rem' }}>+{factor.points}</span> : null}
+        </li>
+      ))}
+      {factors.filter((f) => f.points !== undefined).length > 1 ? (
+        <li className="flex justify-end text-[0.62rem] faint">Score {total}</li>
+      ) : null}
+    </ul>
+  )
 }
 
 function EmptyRow({ text }: { text: string }) {

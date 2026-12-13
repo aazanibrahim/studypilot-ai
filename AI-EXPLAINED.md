@@ -182,6 +182,16 @@ difficulty and preference. Reasons are generated in plain language, e.g.:
 > “Algebra mastery is 60% and trending down recently. A short revisit is the highest-value use
 > of this slot.”
 
+### "Why this?" on the dashboard
+
+Each plan block also carries its **factors**: the scored pieces behind it, shown on the dashboard
+under **Why this?** For a task they are the deadline, task type, the student's own priority mark
+and a favourite-subject bonus, each with the points it added, so the total matches the score
+(e.g. exam due tomorrow: deadline +58, exam +70, high priority +24 = 152). Revision blocks show the
+gap to mastery and the number of answers behind it, a falling trend, spaced-revision timing or the
+student's own flag. **How was this chosen?** opens a panel that also explains the day's time
+budget (`explainBudget()`) and states the limits: the engine only sees what is in StudyPilot.
+
 ### Recalculation
 
 The plan is derived on render from current state, so it automatically changes when work is

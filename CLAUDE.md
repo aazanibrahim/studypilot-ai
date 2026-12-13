@@ -18,7 +18,7 @@ npx vitest run -t "name of test"   # single test by name
 npm run test:watch
 ```
 
-All automated tests are in `src/lib/__tests__/algorithms.test.ts` and cover the pure engines in `src/lib/` and `src/data/`. Seed data is dated relative to the real clock while tests use a fixed `now`, so don't assume seed records fall on or off the test's "today". Vitest globals are enabled (`types: ["vitest/globals"]`). There is no linter configured.
+Automated tests live in `src/lib/__tests__/` (mostly `algorithms.test.ts`; `explain.test.ts` covers plan explanations and the Start here card) and cover the pure engines in `src/lib/` and `src/data/`. Seed data is dated relative to the real clock while tests use a fixed `now`, so don't assume seed records fall on or off the test's "today". Vitest globals are enabled (`types: ["vitest/globals"]`). There is no linter configured.
 
 ## Live AI configuration
 

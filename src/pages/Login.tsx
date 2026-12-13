@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { BrainCircuit, Compass, KeyRound, LogIn, Mail, ShieldCheck, Target, UserPlus, Users } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
-import { DEMO_ACCOUNTS, DEMO_PIN, validatePin, validateUsername } from '../lib/auth'
+import { DEMO_ACCOUNTS, DEMO_PIN, PIN_MAX_LENGTH, validatePin, validateUsername } from '../lib/auth'
 import { roleLabel } from '../lib/utils'
 import { Alert, Avatar, Button, Field, Input } from '../components/ui'
 import { GoogleSignInButton, googleSignInAvailable } from '../components/GoogleSignIn'
@@ -99,7 +99,7 @@ export function LoginPage() {
                   <Input id="login-username" value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} autoComplete="username" autoFocus placeholder="e.g. maya" maxLength={20} />
                 </Field>
                 <Field label="PIN" htmlFor="login-pin">
-                  <input className="input" id="login-pin" ref={pinRef} type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="current-password" placeholder="••••" />
+                  <input className="input" id="login-pin" ref={pinRef} type="password" value={pin} onChange={(e) => setPin(e.target.value.slice(0, PIN_MAX_LENGTH))} autoComplete="current-password" placeholder="4–32 characters" maxLength={PIN_MAX_LENGTH} />
                 </Field>
                 {error ? <Alert tone="danger">{error}</Alert> : null}
                 <Button type="submit" size="lg" className="w-full"><LogIn size={16} /> Sign in</Button>
@@ -188,7 +188,7 @@ function ClaimProfiles({ profiles, onClaim }: { profiles: { id: string; displayN
             {open === profile.id ? (
               <form className="mt-2 grid gap-2 sm:grid-cols-[1fr_0.8fr_auto]" onSubmit={(e) => save(e, profile.id)}>
                 <Input value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} placeholder="Username" maxLength={20} aria-label="New username" />
-                <Input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="PIN" aria-label="New PIN" />
+                <Input type="password" value={pin} onChange={(e) => setPin(e.target.value.slice(0, PIN_MAX_LENGTH))} placeholder="PIN" maxLength={PIN_MAX_LENGTH} aria-label="New PIN" />
                 <Button type="submit" size="sm">Save</Button>
                 {error ? <p className="text-[0.68rem] sm:col-span-3" style={{ color: 'var(--accent)' }}>{error}</p> : null}
               </form>

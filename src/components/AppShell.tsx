@@ -40,6 +40,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
+import { PIN_MAX_LENGTH } from '../lib/auth'
 import type { Role } from '../types'
 import { AVATARS } from '../data/seed'
 import { cx, gradeToStage, greeting, initials, roleLabel } from '../lib/utils'
@@ -727,7 +728,7 @@ function AccountModal({ open, onClose, onSwitched, initialTarget }: { open: bool
                   {selected ? (
                     <form className="flex flex-wrap items-center gap-2 border-t px-3 pb-3 pt-2" style={{ borderColor: 'var(--border)' }} onSubmit={(e) => submitSwitch(e, profile.id)}>
                       <KeyRound size={14} className="faint" />
-                      <input autoFocus className="input flex-1 min-w-[120px]" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={`PIN for @${account?.username ?? profile.displayName}`} aria-label={`PIN for ${profile.displayName}`} />
+                      <input autoFocus className="input flex-1 min-w-[120px]" type="password" value={pin} onChange={(e) => setPin(e.target.value.slice(0, PIN_MAX_LENGTH))} placeholder={`PIN for @${account?.username ?? profile.displayName}`} maxLength={PIN_MAX_LENGTH} aria-label={`PIN for ${profile.displayName}`} />
                       <Button type="submit" size="sm" disabled={!pin}>Switch</Button>
                     </form>
                   ) : null}

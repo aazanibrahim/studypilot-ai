@@ -69,6 +69,8 @@ export interface DashboardPrefs {
   defaultPage: string
   showConfetti: boolean
   dense: boolean
+  /** The student hid the dashboard's "Start here" card. */
+  startHereDismissed?: boolean
 }
 
 export type GoalMetric = 'minutes' | 'coins' | 'quizzes'

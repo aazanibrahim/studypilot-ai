@@ -2,6 +2,13 @@ import type { MasteryEntry, Profile, StudentData, StudySession, Subject, Task } 
 import { clamp, minutesLabel, round } from './utils'
 import { dueRevisionTopics, weakTopics } from './mastery'
 
+/** One reason behind a plan block, shown in "Why this?". Points are the score the factor added. */
+export interface PlanFactor {
+  label: string
+  detail: string
+  points?: number
+}
+
 export interface PlanItem {
   id: string
   kind: 'task' | 'revision' | 'stretch' | 'baseline'
@@ -15,6 +22,7 @@ export interface PlanItem {
   taskId?: string
   mastery?: number | null
   score: number
+  factors: PlanFactor[]
 }
 
 export interface SubjectPriority {
@@ -56,6 +64,36 @@ export function studyBudget(profile: Profile, now = new Date()): number {
   const preferred = prefs.preferredDays.includes(key)
   const planned = Math.min(available, prefs.dailyGoalMinutes)
   return Math.max(10, Math.round(preferred ? planned : planned * 0.6))
+}
+
+const DAY_NAMES: Record<string, string> = { sun: 'Sundays', mon: 'Mondays', tue: 'Tuesdays', wed: 'Wednesdays', thu: 'Thursdays', fri: 'Fridays', sat: 'Saturdays' }
+
+/** Plain-language explanation of how today's study budget was chosen (mirrors studyBudget). */
+export function explainBudget(profile: Profile, now = new Date()): string[] {
+  const prefs = profile.preferences.study
+  const key = DAY_KEYS[now.getDay()]
+  const available = prefs.availableMinutes[key] ?? 0
+  const lines = [
+    `You said you have ${minutesLabel(available)} free on ${DAY_NAMES[key]}.`,
+    `Your daily goal is ${minutesLabel(prefs.dailyGoalMinutes)}, and the plan never asks for more than that.`,
+  ]
+  if (!prefs.preferredDays.includes(key)) lines.push('Today is not one of your preferred study days, so the plan is about 40% lighter.')
+  lines.push(`That gives a ${minutesLabel(studyBudget(profile, now))} window today.`)
+  return lines
+}
+
+const TYPE_DETAIL: Record<Task['type'], string> = {
+  exam: 'Exams count most: the date cannot move.',
+  test: 'Tests count a lot: the date cannot move.',
+  assignment: 'Assignments count a medium amount.',
+  homework: 'Homework counts a medium amount.',
+  revision: 'Self-set revision counts least.',
+}
+
+const PRIORITY_DETAIL: Record<Task['priority'], string> = {
+  1: 'You marked it low priority.',
+  2: 'You marked it normal priority.',
+  3: 'You marked it high priority.',
 }
 
 export function taskUrgency(task: Task, now = new Date()): { score: number; reason: string } {
@@ -103,7 +141,13 @@ export function computePriorities(profile: Profile, student: StudentData, master
   const tasksScored = openTasks
     .map((task) => {
       const urgency = taskUrgency(task, now)
-      return { task, score: urgency.score + TYPE_WEIGHT[task.type] + task.priority * 8 + (preferredSubjects.has(task.subjectId) ? 6 : 0) }
+      const factors: PlanFactor[] = [
+        { label: 'Deadline', detail: urgency.reason, points: urgency.score },
+        { label: 'Task type', detail: TYPE_DETAIL[task.type], points: TYPE_WEIGHT[task.type] },
+        { label: 'Your priority', detail: PRIORITY_DETAIL[task.priority], points: task.priority * 8 },
+      ]
+      if (preferredSubjects.has(task.subjectId)) factors.push({ label: 'Favourite subject', detail: 'You listed this as a preferred subject.', points: 6 })
+      return { task, factors, score: factors.reduce((sum, f) => sum + (f.points ?? 0), 0) }
     })
     .sort((a, b) => b.score - a.score)
 
@@ -115,7 +159,7 @@ export function computePriorities(profile: Profile, student: StudentData, master
   const hasRevisionNeeds = weak.length > 0 || manualWeak.size > 0 || revisionDue.length > 0
   const reserve = hasRevisionNeeds && budget >= 35 ? Math.min(15, Math.round(budget * 0.25)) : 0
   const taskCap = Math.max(10, budget - reserve)
-  for (const { task, score } of tasksScored) {
+  for (const { task, score, factors } of tasksScored) {
     if (plan.filter((p) => p.kind === 'task').length >= 3) break
     if (score < 35) continue
     const subject = subjects.find((s) => s.id === task.subjectId)
@@ -147,6 +191,9 @@ export function computePriorities(profile: Profile, student: StudentData, master
       taskId: task.id,
       mastery: master || null,
       score: Math.round(score),
+      factors: master && master < 60
+        ? [...factors, { label: 'Subject mastery', detail: `${subject?.name ?? 'This subject'} is at ${master}%, so this work doubles as practice.` }]
+        : factors,
     })
     allocated += minutes
     if (allocated >= taskCap) break
@@ -180,6 +227,14 @@ export function computePriorities(profile: Profile, student: StudentData, master
       topicKey: topic.topicKey,
       mastery: topic.mastery,
       score: Math.round(100 - (topic.mastery ?? 40)),
+      factors: [
+        topic.mastery === null
+          ? { label: 'Not enough evidence', detail: 'Fewer than 3 answers so far. StudyPilot will not guess a score.', points: 60 }
+          : { label: 'Gap to mastery', detail: `${topic.mastery}% from ${topic.evidenceCount} answers. Lower mastery means a higher score.`, points: Math.round(100 - topic.mastery) },
+        ...(topic.trend < 0 ? [{ label: 'Trend', detail: 'Your recent answers on this topic were weaker.' }] : []),
+        ...(revisionDue.includes(topic) ? [{ label: 'Spaced revision', detail: 'It has been a while since you practised it, and memory fades.' }] : []),
+        ...(isManual ? [{ label: 'You flagged it', detail: 'You marked this topic as one you find hard.' }] : []),
+      ],
     })
     allocated += minutes
     weakKeys.add(topic.topicKey)
@@ -207,6 +262,10 @@ export function computePriorities(profile: Profile, student: StudentData, master
           topicKey: strongDue.topicKey,
           mastery: strongDue.mastery,
           score: 30,
+          factors: [
+            { label: 'Strong topic', detail: `${strongDue.mastery}% mastery: you know this well.` },
+            { label: 'Last practised', detail: `${Math.floor((now.getTime() - new Date(strongDue.lastPractised!).getTime()) / 86400000)} days ago. A quick review stops it fading.` },
+          ],
         })
         allocated += minutes
       }
@@ -231,6 +290,7 @@ export function computePriorities(profile: Profile, student: StudentData, master
           topicKey: unassessed.topicKey,
           mastery: null,
           score: 25,
+          factors: [{ label: 'No evidence yet', detail: `You have not answered any questions on ${unassessed.topicName}. A short check gives the plan real data.` }],
         })
         allocated += clamp(budget - allocated, 0, 15)
       }

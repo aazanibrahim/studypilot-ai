@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { GOOGLE_CLIENT_ID, useAuth } from '../store/AuthStore'
+import { PIN_MAX_LENGTH } from '../lib/auth'
 import { GoogleSignInButton } from '../components/GoogleSignIn'
 import { EmailCodeForm } from '../components/EmailCodeForm'
 import { navFor } from '../components/AppShell'
@@ -1165,7 +1166,7 @@ function DeleteAccountCard() {
       <Modal open={open} onClose={close} title={`Delete @${session.username}?`} description="This permanently removes the account and its study data from this browser. It cannot be undone." size="sm">
         <form className="space-y-3" onSubmit={confirm}>
           <Field label={`Type ${session.username} to confirm`}><Input value={typed} onChange={(e) => setTyped(e.target.value.trim().toLowerCase())} autoComplete="off" autoFocus /></Field>
-          <Field label="Your PIN"><Input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="current-password" /></Field>
+          <Field label="Your PIN"><Input type="password" value={pin} onChange={(e) => setPin(e.target.value.slice(0, PIN_MAX_LENGTH))} maxLength={PIN_MAX_LENGTH} autoComplete="current-password" /></Field>
           {error ? <p className="text-xs" style={{ color: 'var(--accent)' }}>{error}</p> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
@@ -1209,7 +1210,7 @@ function ChangePinCard() {
   const [next, setNext] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
+  const pinValue = (v: string) => v.slice(0, PIN_MAX_LENGTH)
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (next !== confirmPin) return setError('New PINs do not match.')
@@ -1221,9 +1222,9 @@ function ChangePinCard() {
     <Card className="card-pad">
       <SectionHeader title="Sign-in & PIN" description={session ? `Signed in as @${session.username} on this device` : 'Not signed in'} icon={<KeyRound size={16} />} />
       <form className="mt-4 grid gap-3 sm:grid-cols-3" onSubmit={submit}>
-        <Field label="Current PIN"><Input type="password" inputMode="numeric" value={current} onChange={(e) => setCurrent(digits(e.target.value))} autoComplete="current-password" /></Field>
-        <Field label="New PIN" hint="4–6 digits"><Input type="password" inputMode="numeric" value={next} onChange={(e) => setNext(digits(e.target.value))} autoComplete="new-password" /></Field>
-        <Field label="Repeat new PIN"><Input type="password" inputMode="numeric" value={confirmPin} onChange={(e) => setConfirmPin(digits(e.target.value))} autoComplete="new-password" /></Field>
+        <Field label="Current PIN"><Input type="password" value={current} onChange={(e) => setCurrent(pinValue(e.target.value))} maxLength={PIN_MAX_LENGTH} autoComplete="current-password" /></Field>
+        <Field label="New PIN" hint="4–32 characters"><Input type="password" value={next} onChange={(e) => setNext(pinValue(e.target.value))} maxLength={PIN_MAX_LENGTH} autoComplete="new-password" /></Field>
+        <Field label="Repeat new PIN"><Input type="password" value={confirmPin} onChange={(e) => setConfirmPin(pinValue(e.target.value))} maxLength={PIN_MAX_LENGTH} autoComplete="new-password" /></Field>
         <div className="sm:col-span-3 flex flex-wrap items-center gap-3">
           <Button type="submit" size="sm" disabled={!current || !next || !confirmPin}>Change PIN</Button>
           {error ? <span className="text-xs" style={{ color: 'var(--accent)' }}>{error}</span> : null}

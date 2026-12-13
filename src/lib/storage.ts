@@ -54,7 +54,7 @@ function normaliseProfile(p: Profile, index: number): Profile {
       : p.teacherPrefs,
     preferences: {
       appearance,
-      dashboard: deepMerge({ widgets, navStyle: 'sidebar', defaultPage: '/', showConfetti: true, dense: false }, p.preferences?.dashboard ?? {}),
+      dashboard: deepMerge({ widgets, navStyle: 'sidebar', defaultPage: '/', showConfetti: true, dense: false, startHereDismissed: false }, p.preferences?.dashboard ?? {}),
       study: deepMerge(
         {
           dailyGoalMinutes: grade && grade <= 3 ? 20 : 60,

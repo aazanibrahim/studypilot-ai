@@ -8,7 +8,7 @@ Run:
 npm test
 ```
 
-The suite currently has **66 tests**, all passing. It covers the algorithms most likely to
+The suite currently has **71 tests**, all passing. It covers the algorithms most likely to
 silently break:
 
 ### Mastery (`lib/mastery.ts`)
@@ -30,6 +30,9 @@ silently break:
 - Budget never exceeds the daily goal.
 - Plan stays within budget (allowing the engine’s minimum-block behaviour).
 - Reasons are always present.
+- Every plan block lists its "Why this?" factors, and a task's factor points add up to its score.
+- The budget explanation matches `studyBudget()` and mentions the lighter non-preferred-day plan.
+- The "Start here" card ticks steps off from real data and hides when done or dismissed.
 - Urgent science test is prioritised.
 - Streak uses real session dates.
 
@@ -343,4 +346,4 @@ npm run build
 npm run preview
 ```
 
-Expected: 66 passing tests, TypeScript passes, Vite production build completes.
+Expected: 71 passing tests, TypeScript passes, Vite production build completes.

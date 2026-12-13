@@ -7,13 +7,15 @@
  * - After 5 wrong PINs an account is locked for 30 seconds.
  *
  * Limits (stated honestly in the UI): this protects profiles from casual access on a
- * shared device. It is not server authentication, and a 4–6 digit PIN is not a strong secret.
+ * shared device. It is not server authentication, and a 4–32 character PIN is not a strong secret.
  */
 
 export const ACCOUNTS_KEY = 'studypilot:accounts:v1'
 export const SESSION_KEY = 'studypilot:session:v1'
 export const MAX_ATTEMPTS = 5
 export const LOCK_MS = 30_000
+export const PIN_MIN_LENGTH = 4
+export const PIN_MAX_LENGTH = 32
 const HASH_ROUNDS = 4000
 
 /** Fictional demo accounts for the seeded profiles. The shared demo PIN is shown on the sign-in screen. */
@@ -120,7 +122,8 @@ export function validateUsername(raw: string): string | null {
 }
 
 export function validatePin(pin: string): string | null {
-  if (!/^\d{4,6}$/.test(pin)) return 'Use a 4–6 digit PIN.'
+  if (pin.length < PIN_MIN_LENGTH || pin.length > PIN_MAX_LENGTH) return 'Use 4–32 characters.'
+  if (/\s/.test(pin)) return 'Do not use spaces.'
   return null
 }
 

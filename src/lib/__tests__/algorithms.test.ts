@@ -627,8 +627,12 @@ describe('device-local sign-in', () => {
     expect(validateUsername('ab')).not.toBeNull()
     expect(validateUsername('study fox')).not.toBeNull()
     expect(validateUsername('study_fox')).toBeNull()
-    expect(validatePin('12a4')).not.toBeNull()
+    expect(validatePin('12a4')).toBeNull()
+    expect(validatePin('A!b2')).toBeNull()
     expect(validatePin('123456')).toBeNull()
+    expect(validatePin('123')).not.toBeNull()
+    expect(validatePin('has space')).not.toBeNull()
+    expect(validatePin('x'.repeat(33))).not.toBeNull()
     const demo = withDemoAccounts([], ['maya', 'rivera'])
     expect(demo.map((a) => a.username)).toEqual(['maya', 'daniel'])
     expect(withDemoAccounts(demo, ['maya', 'rivera'])).toHaveLength(2)
@@ -756,5 +760,14 @@ describe('email verification helpers', () => {
     expect(account.emailVerifiedAt).toBeTruthy()
     expect(findByEmail([account], 'MAYA@EXAMPLE.COM')?.profileId).toBe('maya')
     expect(findByEmail([account], 'other@example.com')).toBeUndefined()
+  })
+})
+
+describe('non-numeric PIN support', () => {
+  it('signs in with letters and symbols in the PIN', async () => {
+    const { createAccount, verifySignIn } = await import('../auth')
+    const account = createAccount('maya', 'maya', 'A!b2')
+    expect(verifySignIn([account], 'maya', 'A!b2').result.ok).toBe(true)
+    expect(verifySignIn([account], 'maya', 'a!B2').result.ok).toBe(false)
   })
 })
