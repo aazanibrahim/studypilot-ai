@@ -5,6 +5,8 @@ import { computeMastery } from '../mastery'
 import { computePriorities, explainBudget, studyBudget } from '../priority'
 import { minutesLabel } from '../utils'
 import { showStartHere, startHereSteps } from '../startHere'
+import { toggleTaskInList } from '../tasks'
+import { ACHIEVEMENTS } from '../achievements'
 
 const now = new Date('2026-12-11T10:00:00Z') // a Friday
 
@@ -56,5 +58,47 @@ describe('"Start here" card', () => {
     const maya = seedAppState().students.maya
     expect(startHereSteps(maya).every((s) => s.done)).toBe(true)
     expect(showStartHere(maya, false)).toBe(false)
+  })
+
+  it('stays for a signed-up student until they hide it, even when every step is done', () => {
+    const maya = seedAppState().students.maya
+    expect(showStartHere(maya, false, true)).toBe(true)
+    expect(showStartHere(maya, true, true)).toBe(false)
+  })
+})
+
+describe('completing tasks', () => {
+  const base = (): Task => ({
+    ...seedAppState().students.maya.tasks[0],
+    id: 'weekly', recurrence: 'weekly', completed: false, completedAt: undefined, repeatOf: undefined,
+    due: '2026-12-20T09:00:00.000Z',
+  })
+  let n = 0
+  const makeId = () => `copy_${++n}`
+
+  it('adds the next occurrence of a repeating task once, and removes it when un-ticked', () => {
+    const done = toggleTaskInList([base()], 'weekly', makeId, now)!
+    expect(done.tasks).toHaveLength(2)
+    expect(done.nextCopy?.repeatOf).toBe('weekly')
+    expect(done.nextCopy?.due).toBe('2026-12-27T09:00:00.000Z')
+
+    const undone = toggleTaskInList(done.tasks, 'weekly', makeId, now)!
+    expect(undone.tasks).toHaveLength(1)
+    const redone = toggleTaskInList(undone.tasks, 'weekly', makeId, now)!
+    expect(redone.tasks).toHaveLength(2)
+  })
+
+  it('never copies a one-off task and keeps a copy that was already completed', () => {
+    const once = toggleTaskInList([{ ...base(), recurrence: 'none' }], 'weekly', makeId, now)!
+    expect(once.tasks).toHaveLength(1)
+
+    const done = toggleTaskInList([base()], 'weekly', makeId, now)!
+    const copyDone = toggleTaskInList(done.tasks, done.nextCopy!.id, makeId, now)!
+    const undoOriginal = toggleTaskInList(copyDone.tasks.filter((t) => t.id !== copyDone.nextCopy?.id), 'weekly', makeId, now)!
+    expect(undoOriginal.tasks.some((t) => t.id === done.nextCopy!.id)).toBe(true)
+  })
+
+  it('gives no XP for finishing tasks, even through the on-time badge', () => {
+    expect(ACHIEVEMENTS.find((a) => a.id === 'deadline_hero')?.xp).toBe(0)
   })
 })

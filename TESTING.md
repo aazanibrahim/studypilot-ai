@@ -8,7 +8,7 @@ Run:
 npm test
 ```
 
-The suite currently has **71 tests**, all passing. It covers the algorithms most likely to
+The suite currently has **95 tests**, all passing. It covers the algorithms most likely to
 silently break:
 
 ### Mastery (`lib/mastery.ts`)
@@ -32,7 +32,9 @@ silently break:
 - Reasons are always present.
 - Every plan block lists its "Why this?" factors, and a task's factor points add up to its score.
 - The budget explanation matches `studyBudget()` and mentions the lighter non-preferred-day plan.
-- The "Start here" card ticks steps off from real data and hides when done or dismissed.
+- The "Start here" card ticks steps off from real data; demo accounts lose it when done, signed-up students keep it until they hide it.
+- Completing a repeating task adds its next occurrence once; un-ticking removes it, re-ticking never stacks copies, and one-off tasks are never copied.
+- Completing tasks gives no XP (the on-time "Deadline Hero" badge is recognition only).
 - Urgent science test is prioritised.
 - Streak uses real session dates.
 
@@ -113,6 +115,23 @@ scores vary with browser and data.
 ### Hard Mode timer (`lib/quiz.ts`)
 - Hard Mode is always timed, at 70% of the normal limit and never under 60 seconds.
 
+### Sound effects (`lib/sfx.ts`)
+- Every effect is short (≤ 1 s), quiet and in an audible range; right and wrong answers sound different.
+- Effects play only when switched on and the volume is above zero; old saved profiles without the setting load with effects on.
+- The click tick is the shortest and quietest sound, and needs both Sound effects and Click sounds on.
+- Playing never throws when there is no audio device.
+- Only one effect plays at a time (a click never blocks one); errors sound lower than successes.
+
+### Reward features (`lib/features.ts`)
+- Shop, Leaderboard and XP start off for grade 8+, on for younger students; students can switch them on.
+- A linked parent's block wins over the child's switch; only linked parents can change controls.
+- Old saved data gets grade-based defaults and an empty parent-control map.
+
+### Syllabus photos (`lib/syllabus.ts`)
+- OCR noise lines are dropped and spacing/dashes tidied.
+- Topic names match case-insensitively and ignore plurals; multi-word topics need every meaningful word.
+- Empty or unrelated text matches nothing.
+
 ## Manual QA checklist
 
 ### Sign-in
@@ -122,6 +141,16 @@ scores vary with browser and data.
 - Email-code signup sends a real SMTP message to the local MailDev inbox at `http://127.0.0.1:1080`; the app links to the inbox and never shows the code.
 - Email-code sign-in works after linking a verified address in Settings.
 - Create an account: username, PIN and repeat PIN are required before onboarding continues.
+- After Grade & subjects, **Skip the rest** creates the account with recommended settings (steps 3-5 are optional).
+
+### Focus controls
+- As Maya (grade 8): Reward Shop, Leaderboard, coin counter and level card are hidden; Settings → Gamification → Rewards and focus switches them back on and they reappear in the sidebar.
+- As Jordan (parent): Children → Focus controls → block the shop for a child; that child no longer sees the shop and their switch says "Turned off by your parent". `#/shop` redirects home.
+
+### Simple forms
+- New task shows only title, subject, type, due date (Today / Tomorrow / In a week) and importance; **More options** opens time, minutes, repeats, description, pictures, reminders and fill-from-text.
+- Quiz studio shows subject, syllabus photo and topics; **More quiz options** holds difficulty, count, timer and question types.
+- A syllabus photo is read in the browser; **Pick topics from this syllabus** selects matching topics, and Generate can use the text as study material.
 - Settings → Profile → Sign-in & PIN changes the PIN.
 
 
@@ -346,4 +375,4 @@ npm run build
 npm run preview
 ```
 
-Expected: 71 passing tests, TypeScript passes, Vite production build completes.
+Expected: 95 passing tests, TypeScript passes, Vite production build completes.

@@ -769,6 +769,67 @@ html.contrast-high[data-theme='dark'] {
   border-width: 2px;
 }
 
+/* Dashboard "Start here" card: pops in, then gently draws the eye to the next step */
+.start-here {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--primary) 70%, transparent);
+  animation: start-here-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+.start-here-next {
+  animation: start-here-glow 2.2s ease-in-out 0.7s infinite;
+}
+
+@keyframes start-here-pop {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes start-here-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 0%, transparent); }
+}
+
+/* Short motion: page entrance, tap bounce, hover lift.
+   Durations scale with --motion (Settings → Appearance → Animation intensity) and the
+   reduced-motion rules below switch them off. Only opacity/transform animate, and
+   'backwards' fill leaves no transform behind (fixed pop-ups inside pages stay put). */
+.page-enter {
+  animation: page-enter calc(280ms * var(--motion)) cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+:where(.page-enter > * > *) {
+  animation: page-enter calc(340ms * var(--motion)) cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+:where(.page-enter > * > *:nth-child(2)) { animation-delay: calc(50ms * var(--motion)); }
+:where(.page-enter > * > *:nth-child(3)) { animation-delay: calc(100ms * var(--motion)); }
+:where(.page-enter > * > *:nth-child(4)) { animation-delay: calc(150ms * var(--motion)); }
+:where(.page-enter > * > *:nth-child(5)) { animation-delay: calc(200ms * var(--motion)); }
+:where(.page-enter > * > *:nth-child(n + 6)) { animation-delay: calc(240ms * var(--motion)); }
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.tap {
+  animation: tap-bounce calc(240ms * var(--motion)) cubic-bezier(0.3, 0.7, 0.4, 1.4);
+}
+@keyframes tap-bounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+.btn-primary:hover,
+.btn-secondary:hover {
+  transform: translateY(-1px);
+}
+.btn-primary:hover {
+  box-shadow: 0 12px 22px -12px var(--primary);
+}
+.more-options-body {
+  animation: page-enter calc(200ms * var(--motion)) ease-out;
+}
+
 /* Reduced motion */
 .reduce-motion *,
 .reduce-motion *::before,

@@ -47,6 +47,8 @@ import { cx, gradeToStage, greeting, initials, roleLabel } from '../lib/utils'
 import { levelForXp } from '../lib/achievements'
 import { studyStreak } from '../lib/priority'
 import { notificationSound } from '../lib/reminders'
+import { playEffectFor } from '../lib/sfx'
+import { featureForRoute } from '../lib/features'
 import { Alert, Avatar, Button, IconButton, Modal } from './ui'
 
 export interface NavItem {
@@ -254,7 +256,7 @@ const PAGE_TITLES: Record<string, string> = {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { state, activeProfile, activeStudent, setThemeMode, markAllNotificationsRead } = useApp()
+  const { state, activeProfile, activeStudent, setThemeMode, markAllNotificationsRead, features } = useApp()
   const { signOut, usernameFor } = useAuth()
   const [switchTarget, setSwitchTarget] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -273,8 +275,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const nav = useMemo(() => {
     const base = navFor(activeProfile.role, activeProfile.gradeLevel, unread)
     const order = activeProfile.preferences.dashboard.navOrder ?? []
-    return { primary: sortNav(base.primary, order), secondary: sortNav(base.secondary, order) }
-  }, [activeProfile.role, activeProfile.gradeLevel, activeProfile.preferences.dashboard.navOrder, unread])
+    // Pages for features that are switched off (by the student or a parent) leave the sidebar.
+    const shown = (item: NavItem) => { const key = featureForRoute(item.to); return !key || features[key].on }
+    return { primary: sortNav(base.primary.filter(shown), order), secondary: sortNav(base.secondary.filter(shown), order) }
+  }, [activeProfile.role, activeProfile.gradeLevel, activeProfile.preferences.dashboard.navOrder, unread, features])
   const sections = useMemo(() => navSections(activeProfile.role, [...nav.primary, ...nav.secondary]), [activeProfile.role, nav])
   const level = levelForXp(activeStudent.xp)
   const streak = studyStreak(activeStudent.sessions)
@@ -305,6 +309,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Badge sound effect: only when the same profile gains a new achievement while the app is open.
+  const lastBadgeCount = useRef<{ id: string; n: number } | null>(null)
+  useEffect(() => {
+    const n = activeStudent.achievements?.length ?? 0
+    const last = lastBadgeCount.current
+    if (last && last.id === activeProfile.id && n > last.n) playEffectFor(activeProfile.preferences.notifications, 'achievement', 700)
+    lastBadgeCount.current = { id: activeProfile.id, n }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStudent.achievements?.length, activeProfile.id])
+
+  // Level-up sound: when the same profile reaches a higher level while the app is open (only if XP & levels are shown).
+  const lastLevel = useRef<{ id: string; n: number } | null>(null)
+  useEffect(() => {
+    const last = lastLevel.current
+    if (last && last.id === activeProfile.id && level.level > last.n && features.xp.on) playEffectFor(activeProfile.preferences.notifications, 'levelUp', 1300)
+    lastLevel.current = { id: activeProfile.id, n: level.level }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level.level, activeProfile.id])
 
   // Notification sound (optional). Only plays when a genuinely new notification
   // appears while the app is open.
@@ -407,14 +430,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {activeProfile.role === 'student' && (
           <div className="mx-3 mb-3">
             <div className="rounded-[calc(var(--radius)*0.65)] border p-3" style={{ borderColor: 'color-mix(in srgb, var(--border) 70%, transparent)', background: 'color-mix(in srgb, var(--surface) 55%, transparent)' }}>
-              <div className="flex items-center justify-between text-[0.68rem] font-semibold">
-                <span className="flex items-center gap-1"><Zap size={11} style={{ color: 'var(--secondary)' }} /> Level {level.level}</span>
-                <span style={{ color: 'var(--text-faint)' }}>{activeStudent.xp.toLocaleString()} XP</span>
-              </div>
-              <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
-                <div className="h-full rounded-full" style={{ width: `${level.progress * 100}%`, background: 'var(--gradient)' }} />
-              </div>
-              <div className="mt-2 flex items-center gap-1 text-[0.64rem]" style={{ color: 'var(--text-faint)' }}><Flame size={10} /> {streak}-day streak · {stage === 'junior' ? 'keep collecting stars!' : 'keep it warm'}</div>
+              {features.xp.on ? (
+                <>
+                  <div className="flex items-center justify-between text-[0.68rem] font-semibold">
+                    <span className="flex items-center gap-1"><Zap size={11} style={{ color: 'var(--secondary)' }} /> Level {level.level}</span>
+                    <span style={{ color: 'var(--text-faint)' }}>{activeStudent.xp.toLocaleString()} XP</span>
+                  </div>
+                  <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
+                    <div className="h-full rounded-full" style={{ width: `${level.progress * 100}%`, background: 'var(--gradient)' }} />
+                  </div>
+                </>
+              ) : null}
+              <div className={cx('flex items-center gap-1 text-[0.64rem]', features.xp.on && 'mt-2')} style={{ color: 'var(--text-faint)' }}><Flame size={10} /> {streak}-day streak · {stage === 'junior' ? 'keep collecting stars!' : 'keep it warm'}</div>
             </div>
           </div>
         )}
@@ -495,7 +522,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <div className="flex items-center gap-1 ml-auto md:ml-1">
-              {activeProfile.role === 'student' && (
+              {activeProfile.role === 'student' && features.shop.on && (
                 <button
                   onClick={() => navigate('/shop')}
                   className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.72rem] font-semibold badge mr-1"
@@ -596,7 +623,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ) : null}
 
         <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-24 md:px-6 md:pt-7 lg:pb-10">
-          {children}
+          <div key={location.pathname} className="page-enter">{children}</div>
         </main>
       </div>
 

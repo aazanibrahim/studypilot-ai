@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -16,6 +17,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Feather,
   FlaskConical,
@@ -33,6 +35,7 @@ import {
 } from 'lucide-react'
 import { AVATARS } from '../data/seed'
 import { cx } from '../lib/utils'
+import { emitSound } from '../lib/sfx'
 
 export function Button({
   children,
@@ -251,7 +254,7 @@ export function Toggle({
           className="peer sr-only"
           checked={checked}
           disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
+          onChange={(e) => { emitSound(e.target.checked ? 'toggleOn' : 'toggleOff'); onChange(e.target.checked) }}
         />
         <span
           className="block h-5.5 w-10 rounded-full border transition-colors"
@@ -269,6 +272,42 @@ export function Toggle({
         <span className="sr-only">{typeof label === 'string' ? label : 'Toggle'}</span>
       </span>
     </label>
+  )
+}
+
+/** A collapsible section for the less common settings, so forms start simple. */
+export function MoreOptions({
+  children,
+  summary,
+  label = 'More options',
+  defaultOpen = false,
+  className,
+}: {
+  children: ReactNode
+  summary?: ReactNode
+  label?: string
+  defaultOpen?: boolean
+  className?: string
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  const id = useId()
+  return (
+    <div className={cx('rounded-xl border', className)} style={{ borderColor: 'var(--border)' }}>
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <span>
+          <span className="block text-xs font-semibold">{label}</span>
+          {summary && !open ? <span className="mt-0.5 block text-[0.65rem] faint">{summary}</span> : null}
+        </span>
+        <ChevronDown size={15} className="flex-shrink-0 transition-transform" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
+      </button>
+      {open ? <div id={id} className="more-options-body border-t px-3.5 pb-3.5 pt-3" style={{ borderColor: 'var(--border)' }}>{children}</div> : null}
+    </div>
   )
 }
 
@@ -470,6 +509,12 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Pop-up open / close sounds (skipped on first render when a dialog starts closed).
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    if (open !== wasOpen.current) emitSound(open ? 'open' : 'close')
+    wasOpen.current = open
+  }, [open])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -605,7 +650,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant={danger ? 'danger' : 'primary'} onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={() => { if (danger) emitSound('delete'); onConfirm(); onClose() }}>{confirmLabel}</Button>
         </>
       }
     >

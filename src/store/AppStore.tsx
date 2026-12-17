@@ -32,15 +32,20 @@ import { studyStreak } from '../lib/priority'
 import { uid, dateKey, monthKey } from '../lib/utils'
 import { getTopicsForSubject } from '../data/questions'
 import { removeProfile } from '../lib/profiles'
+import { toggleTaskInList } from '../lib/tasks'
+import { playEffectFor, type SoundEffect } from '../lib/sfx'
+import { canControlChild, defaultFeatureAccess, featuresFor, setControl, type FeatureKey, type FeatureStatus } from '../lib/features'
 
 export interface ToastMessage {
   id: string
   message: string
   kind: 'success' | 'info' | 'warning' | 'achievement' | 'error'
+  /** Optional button, e.g. "Make a quiz", that opens an in-app page. */
+  action?: { label: string; to: string }
 }
 
-export function toast(message: string, kind: ToastMessage['kind'] = 'success') {
-  window.dispatchEvent(new CustomEvent('sp:toast', { detail: { id: uid('toast'), message, kind } }))
+export function toast(message: string, kind: ToastMessage['kind'] = 'success', action?: ToastMessage['action']) {
+  window.dispatchEvent(new CustomEvent('sp:toast', { detail: { id: uid('toast'), message, kind, action } }))
 }
 
 export interface OnboardingInput {
@@ -71,6 +76,10 @@ interface StoreContextValue {
   activeStudent: StudentData
   onboarded: boolean
   activeMastery: Record<string, MasteryEntry>
+  /** Shop / leaderboard / XP access for the active profile (own switches + parent blocks). */
+  features: Record<FeatureKey, FeatureStatus>
+  /** Parent only: allow (true) or block (false) a feature for a linked child. */
+  setParentControl: (childId: string, key: FeatureKey, allowed: boolean) => void
   demoProfiles: Profile[]
   setActiveProfile: (id: string) => void
   updateProfile: (patch: Partial<Profile>) => void
@@ -185,6 +194,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => state.students[activeProfile.id] ?? emptyStudentData(),
     [state.students, activeProfile.id],
   )
+  const features = useMemo(() => featuresFor(state, state.activeProfileId), [state.profiles, state.parentControls, state.activeProfileId])
   const activeMastery = useMemo(
     () => Object.keys(activeStudent.mastery ?? {}).length ? activeStudent.mastery : computeMastery(activeStudent, activeStudent.subjects),
     [activeStudent],
@@ -390,7 +400,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       hideStreak: false,
       hideAchievements: false,
     },
-    gamification: { enabled: true, animations: true, challenges: true },
+    gamification: { enabled: true, animations: true, challenges: true, ...defaultFeatureAccess(profile.gradeLevel, profile.role) },
   })
 
   const resetCategory = useCallback((section: keyof Profile['preferences']) => {
@@ -472,43 +482,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast('Task removed and its reminders cancelled.', 'info')
   }, [mutateStudent])
 
+  // Sound effects follow the active profile's own setting (Settings → Notifications → Sound effects).
+  const sfx = (effect: SoundEffect, delayMs = 0) => {
+    const s = stateRef.current
+    playEffectFor(s.profiles.find((p) => p.id === s.activeProfileId)?.preferences.notifications, effect, delayMs)
+  }
+
   const toggleTask = useCallback((id: string) => {
+    const before = stateRef.current
+    const task = before.students[before.activeProfileId]?.tasks.find((t) => t.id === id)
+    if (!task) return
+    const nextCopy: { current: Task | null } = { current: null }
     setState((prev) => {
       const sid = prev.activeProfileId
       const data = prev.students[sid]
       if (!data) return prev
-      const task = data.tasks.find((t) => t.id === id)
-      if (!task) return prev
-      const willComplete = !task.completed
-      let tasks = data.tasks.map((t) =>
-        t.id === id ? { ...t, completed: willComplete, completedAt: willComplete ? new Date().toISOString() : undefined } : t,
-      )
-      if (willComplete && task.recurrence !== 'none') {
-        const nextDue = new Date(task.due)
-        nextDue.setDate(nextDue.getDate() + (task.recurrence === 'daily' ? 1 : 7))
-        tasks = [
-          {
-            ...task,
-            id: uid('task'),
-            due: nextDue.toISOString(),
-            start: undefined,
-            completed: false,
-            completedAt: undefined,
-            createdAt: new Date().toISOString(),
-          },
-          ...tasks,
-        ]
-      }
-      let next: StudentData = {
-        ...data,
-        tasks,
-        xp: data.xp + (willComplete ? 15 : 0),
-      }
+      const result = toggleTaskInList(data.tasks, id, () => uid('task'))
+      if (!result) return prev
+      nextCopy.current = result.nextCopy
+      // Completing a task gives no XP; XP comes from quizzes, focus sessions and badges.
+      let next: StudentData = { ...data, tasks: result.tasks }
       const awarded = awardAchievements(next, prev, sid)
       next = awarded.data
       return { ...prev, students: { ...prev.students, [sid]: next } }
     })
-    toast('Task progress saved. Recommendations are recalculating.', 'success')
+    if (task.completed) {
+      toast('Task moved back to your to-do list.', 'info')
+      return
+    }
+    sfx('task')
+    const subject = before.students[before.activeProfileId]?.subjects.find((s) => s.id === task.subjectId)
+    const repeat = task.recurrence !== 'none' && !before.students[before.activeProfileId]?.tasks.some((t) => t.repeatOf === id)
+      ? ` The next one (${task.recurrence}) is on your list for ${new Date(new Date(task.due).getTime() + (task.recurrence === 'daily' ? 1 : 7) * 86400000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}.`
+      : ''
+    toast(`Task done!${repeat} Lock it in with a quick ${subject ? subject.name + ' ' : ''}quiz.`, 'success', {
+      label: 'Make a quiz',
+      to: subject ? `/learn?tab=quiz&subject=${subject.id}` : '/learn?tab=quiz',
+    })
   }, [])
 
   const addNote = useCallback((note: Note) => {
@@ -629,6 +639,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unlocked = awarded.newIds
       return { ...prev, students: { ...prev.students, [sid]: next } }
     })
+    sfx('quizDone')
     if (unlocked.length) toast('New achievement unlocked!', 'achievement')
     return { newAchievements: unlocked, coinReward: reward }
   }, [activeStudent.sessions])
@@ -676,6 +687,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         students: { ...prev.students, [sid]: { ...data, shop: nextShop } },
       }
     })
+    sfx('coins')
     toast(item.kind === 'avatar' ? `${item.name} bought and applied.` : `${item.name} unlocked.`, 'success')
     return { ok: true, message: `${item.name} unlocked.` }
   }, [activeProfile, activeStudent])
@@ -812,6 +824,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       next = awarded.data
       return { ...prev, students: { ...prev.students, [sid]: next } }
     })
+    sfx(session.mode === 'focus' ? 'focusDone' : 'task')
     toast('Study session saved to your progress.', 'success')
   }, [])
 
@@ -1091,6 +1104,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const exportState = useCallback(() => exportStateJSON(stateRef.current), [])
 
+  const setParentControl = useCallback((childId: string, key: FeatureKey, allowed: boolean) => {
+    setState((prev) => {
+      const parent = prev.profiles.find((p) => p.id === prev.activeProfileId)
+      if (!canControlChild(parent, childId)) return prev
+      return { ...prev, parentControls: setControl(prev.parentControls, childId, key, allowed) }
+    })
+  }, [])
+
   const restartOnboarding = useCallback(() => {
     writeOnboarded(false)
     setOnboardedState(false)
@@ -1169,6 +1190,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeStudent,
     onboarded,
     activeMastery,
+    features,
+    setParentControl,
     demoProfiles: state.profiles,
     setActiveProfile,
     updateProfile,

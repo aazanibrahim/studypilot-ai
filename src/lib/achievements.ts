@@ -167,7 +167,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: 'Complete five tasks on or before their deadline.',
     icon: 'ShieldCheck',
     tier: 'silver',
-    xp: 120,
+    // Tasks never give XP, so this badge is recognition only.
+    xp: 0,
     check: (c) => onTimeCompletions(c.student) >= 5,
     progress: (c) => ({ value: Math.min(5, onTimeCompletions(c.student)), target: 5, label: 'on-time tasks' }),
   },

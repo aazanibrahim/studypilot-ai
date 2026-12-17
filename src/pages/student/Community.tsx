@@ -11,7 +11,7 @@ import { Avatar, Button, Card, EmptyState, Modal, SectionHeader, Select, Toggle,
 import { summariseRankedAttempts, topCommunity } from '../../lib/leaderboard'
 
 export function CommunityPage() {
-  const { state, activeProfile, activeStudent, updatePrefs } = useApp()
+  const { state, activeProfile, activeStudent, updatePrefs, features } = useApp()
   const prefs = activeProfile.preferences.privacy
   const [filter, setFilter] = useState<'all' | 'grade' | 'class'>('all')
   const [search, setSearch] = useState('')
@@ -45,7 +45,7 @@ export function CommunityPage() {
           <h1 className="display-title mt-1 text-3xl md:text-4xl">Community</h1>
           <p className="mt-1.5 max-w-xl text-sm faint">Ten fictional learners plus your profile. Only public demonstration stats appear here — never grades, notes, mistakes or private study history.</p>
         </div>
-        <Link to="/leaderboard" className="btn btn-secondary btn-sm"><Trophy size={13} /> Monthly leaderboard</Link>
+        {features.leaderboard.on ? <Link to="/leaderboard" className="btn btn-secondary btn-sm"><Trophy size={13} /> Monthly leaderboard</Link> : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

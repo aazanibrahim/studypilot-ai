@@ -200,7 +200,7 @@ export function Onboarding() {
             <span className="text-sm font-bold" style={{ fontFamily: 'var(--font-display)' }}>StudyPilot</span>
           </div>
           <div className="hidden lg:flex items-center gap-2 text-[0.7rem] faint">
-            <span>{step + 1} of {steps.length}</span>
+            <span>{step + 1} of {steps.length}{step >= 2 ? ' · optional' : ''}</span>
             <span className="h-1 w-24 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
               <span className="block h-full" style={{ width: `${((step + 1) / steps.length) * 100}%`, background: 'var(--primary)' }} />
             </span>
@@ -271,6 +271,7 @@ export function Onboarding() {
                 <p className="eyebrow">Step 2 · Find your level</p>
                 <h2 className="display-title mt-2 text-3xl">{isStudent ? 'What are you studying?' : 'Your teaching context'}</h2>
                 <p className="mt-2 text-sm faint">{isStudent ? 'The whole interface changes with grade — typography, navigation, tone and difficulty, not just colours.' : 'Teacher and parent spaces have their own dashboards, widgets and settings.'}</p>
+                <p className="mt-1 text-[0.72rem] faint">This is the last step you need. The rest is optional: press <strong>Skip the rest</strong> to use recommended settings and change them later in Settings.</p>
                 {isStudent ? (
                   <>
                     <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -327,7 +328,7 @@ export function Onboarding() {
 
             {step === 2 ? (
               <>
-                <p className="eyebrow">Step 3 · Build your rhythm</p>
+                <p className="eyebrow">Step 3 · Build your rhythm · optional</p>
                 <h2 className="display-title mt-2 text-3xl">How do you like to learn?</h2>
                 <p className="mt-2 text-sm faint">These preferences shape explanations, quiz mixes and the daily plan. Everything is editable later.</p>
                 <div className="mt-5">
@@ -363,7 +364,7 @@ export function Onboarding() {
 
             {step === 3 ? (
               <>
-                <p className="eyebrow">Step 4 · Stay in the loop</p>
+                <p className="eyebrow">Step 4 · Stay in the loop · optional</p>
                 <h2 className="display-title mt-2 text-3xl">Reminders that respect your day.</h2>
                 <p className="mt-2 text-sm faint">Choose multiple reminders for the same exam, e.g. one week, one day and 30 minutes before. These are in-app reminders while the page is open.</p>
                 <div className="mt-5 space-y-4">
@@ -422,7 +423,7 @@ export function Onboarding() {
 
             {step === 4 ? (
               <>
-                <p className="eyebrow">Step 5 · Make it yours</p>
+                <p className="eyebrow">Step 5 · Make it yours · optional</p>
                 <h2 className="display-title mt-2 text-3xl">The space should feel like you.</h2>
                 <p className="mt-2 text-sm faint">Start with a preset; every colour, font, radius and animation can be changed in Settings later.</p>
                 <div className="mt-4 flex gap-1.5 rounded-xl border p-1" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
@@ -470,9 +471,17 @@ export function Onboarding() {
               <ArrowLeft size={14} /> {step === 0 ? 'Back to sign in' : 'Back'}
             </Button>
             {step < 4 ? (
-              <Button onClick={() => setStep(step + 1)} disabled={step === 0 && (!name.trim() || !credentialsReady)}>
-                Continue <ArrowRight size={14} />
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {step >= 1 ? (
+                  // Everything after grade & subjects has sensible defaults, so it can be skipped.
+                  <Button variant="secondary" onClick={submit} title="Use the recommended settings. You can change any of them later in Settings.">
+                    Skip the rest
+                  </Button>
+                ) : null}
+                <Button onClick={() => setStep(step + 1)} disabled={step === 0 && (!name.trim() || !credentialsReady)}>
+                  Continue <ArrowRight size={14} />
+                </Button>
+              </div>
             ) : (
               <Button onClick={submit} size="lg" className="shadow-glow">
                 <Wand2 size={16} /> Create my study space

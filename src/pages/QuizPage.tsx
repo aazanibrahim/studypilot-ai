@@ -9,6 +9,7 @@ import type { QuestionType, QuizAttempt, QuizConfig, QuizQuestion } from '../typ
 import type { CoinReward } from '../lib/economy'
 import { buildQuiz, getTopicsForSubject } from '../data/questions'
 import { buildAttempt, quizFeedback, quizReviewRows, quizTimeLimit, scoreAnswers, type QuizResponse } from '../lib/quiz'
+import { playEffectFor } from '../lib/sfx'
 import { answersMatch, clamp, formatDate, minutesLabel, relativeDay } from '../lib/utils'
 import { Button, Card, Modal, Progress, Ring, SectionHeader } from '../components/ui'
 import { AIDisclosure } from '../components/ui'
@@ -16,7 +17,7 @@ import { AIDisclosure } from '../components/ui'
 type Status = 'intro' | 'active' | 'done'
 
 export function QuizPage() {
-  const { activeProfile, activeStudent, activeMastery, submitQuiz } = useApp()
+  const { activeProfile, activeStudent, activeMastery, submitQuiz, features } = useApp()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const custom = params.get('custom') === '1'
@@ -151,6 +152,7 @@ export function QuizPage() {
     if (Array.isArray(given) ? !given.length : !String(given).trim()) return
     setResponses((prev) => ({ ...prev, [question.id]: { given, timeMs: Date.now() - questionStarted.current } }))
     setChecked(true)
+    playEffectFor(activeProfile.preferences.notifications, answersMatch(given, question.answer) ? 'correct' : 'wrong')
   }
 
   const next = () => {
@@ -189,7 +191,7 @@ export function QuizPage() {
                 <div className="flex flex-wrap gap-1.5">
                   <span className="badge badge-primary">{config.mode === 'pop' ? 'Pop quiz' : 'Practice quiz'}</span>
                   <span className="badge">{config.difficulty}</span>
-                  {config.ranked ? <span className="badge badge-warm"><Trophy size={10} /> Leaderboard eligible</span> : <span className="badge">Personal progress only</span>}
+                  {!features.leaderboard.on ? null : config.ranked ? <span className="badge badge-warm"><Trophy size={10} /> Leaderboard eligible</span> : <span className="badge">Personal progress only</span>}
                   {config.timeLimit ? <span className="badge"><Timer size={10} /> {minutesLabel(config.timeLimit / 60)}</span> : null}
                 </div>
                 <h1 className="display-title mt-3 text-3xl md:text-4xl">{config.title}</h1>
@@ -238,8 +240,8 @@ export function QuizPage() {
                 <p className="mt-2 max-w-lg text-sm text-white/80">{feedback?.body}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{result.score} of {result.total} correct</span>
-                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">+{result.xpEarned} XP</span>
-                  {result.rankedEligible ? <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><Trophy size={11} className="inline" /> {result.accuracy >= 80 ? 'Counted as a successful ranked quiz' : 'Eligible quiz — 80% needed to count'}</span> : <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Personal practice</span>}
+                  {features.xp.on ? <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">+{result.xpEarned} XP</span> : null}
+                  {!features.leaderboard.on ? null : result.rankedEligible ? <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><Trophy size={11} className="inline" /> {result.accuracy >= 80 ? 'Counted as a successful ranked quiz' : 'Eligible quiz — 80% needed to count'}</span> : <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Personal practice</span>}
                 </div>
               </div>
               <div className="grid h-28 w-28 place-items-center rounded-full border-4 border-white/25 bg-white/10">
@@ -248,7 +250,7 @@ export function QuizPage() {
             </div>
           </div>
           <div className="grid gap-3 p-5 sm:grid-cols-2 md:p-6 lg:grid-cols-4">
-            <div className="surface-inset p-3">
+            {features.shop.on ? <div className="surface-inset p-3">
               <p className="eyebrow flex items-center gap-1"><Coins size={11} /> Coins earned</p>
               {coinReward ? (
                 <>
@@ -258,9 +260,9 @@ export function QuizPage() {
                   </p>
                 </>
               ) : <p className="mt-1 text-xs muted">Reward calculated on completion.</p>}
-            </div>
+            </div> : null}
             <div className="surface-inset p-3"><p className="eyebrow">Mastery</p><p className="mt-1 text-xs muted">Topic evidence updated from {result.answers.length} answers. Weak topics may move in or out based on this result.</p></div>
-            <div className="surface-inset p-3"><p className="eyebrow">Leaderboard</p><p className="mt-1 text-xs muted">{result.rankedEligible ? `Accuracy ${result.accuracy}%. Threshold 80%, 5+ questions, unique quiz rule applied.` : 'This attempt does not count toward competitive rankings.'}</p></div>
+            {features.leaderboard.on ? <div className="surface-inset p-3"><p className="eyebrow">Leaderboard</p><p className="mt-1 text-xs muted">{result.rankedEligible ? `Accuracy ${result.accuracy}%. Threshold 80%, 5+ questions, unique quiz rule applied.` : 'This attempt does not count toward competitive rankings.'}</p></div> : null}
             <div className="surface-inset p-3"><p className="eyebrow">Achievements</p><p className="mt-1 text-xs muted">{achievements.length ? `${achievements.length} new badge${achievements.length > 1 ? 's' : ''}: ${achievements.join(', ').replace(/_/g, ' ')}` : 'None this time — improvement is its own reward.'}</p></div>
           </div>
           <div className="flex flex-wrap gap-2 border-t px-5 py-4 md:px-6" style={{ borderColor: 'var(--border)' }}>

@@ -50,7 +50,7 @@ npm run dev          # development server (offline AI unless proxy running)
 npm run dev:live     # local Ollama AI proxy + frontend together
 npm run build        # TypeScript check + production build
 npm run preview      # preview the production build
-npm test             # 71 automated tests (algorithms, sign-in, Google + email, accounts)
+npm test             # 95 automated tests (algorithms, sign-in, Google + email, accounts)
 npm run server       # optional secure live-AI proxy (port 8787)
 ```
 
@@ -149,7 +149,8 @@ To use a hosted OpenAI-compatible provider instead, set `AI_API_KEY`, `AI_BASE_U
 - **Explainable plan** — every block in Today’s study plan has a **Why this?** list of the
   scored reasons behind it, and **How was this chosen?** explains the time budget and the limits.
 - **Start here card** — a new student sees three steps (add subjects, add homework, take a quiz)
-  that tick off from their real data and disappear when done.
+  that tick off from their real data. It stays (saying “You’re all set”) until they hide it, and
+  Settings → Dashboard can bring it back.
 - **Flexible daily goals** — track the dashboard goal by study minutes, coins earned or quizzes
   completed. The planner still uses the study-time window independently.
 
@@ -185,6 +186,12 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
 
 ## Honest capabilities and limitations
 
+- **Focus controls:** hiding the Reward Shop, Leaderboard or XP only changes what this app shows on this
+  device. It is not device-level parental control, and nothing is deleted.
+- **Syllabus photos:** text is read in the browser with Tesseract.js OCR; the photo is not saved or
+  uploaded. The first use downloads the OCR engine (needs internet once). OCR can misread words, so
+  the text is shown for checking before it picks quiz topics or becomes study material. Topic picking
+  only matches topic names already in the question bank.
 - **AI:** The offline engine is deterministic and rule-based. It is not a general-purpose
   language model. Live AI is only enabled when a server key is configured and
   `VITE_LIVE_AI=true`; the key never reaches the browser. AI can make mistakes and generated

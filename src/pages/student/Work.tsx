@@ -9,7 +9,7 @@ import type { Task, TaskAttachment } from '../../types'
 import { addDays, dateKey, formatDate, hoursUntil, minutesLabel, relativeDay, uid } from '../../lib/utils'
 import { categoryForTask, offsetLabel, REMINDER_OFFSETS } from '../../lib/reminders'
 import { parseTaskText } from '../../lib/taskImport'
-import { Button, Card, ConfirmDialog, EmptyState, Field, Input, Modal, SectionHeader, Select, Tabs, Textarea } from '../../components/ui'
+import { Button, Card, ConfirmDialog, EmptyState, Field, Input, Modal, MoreOptions, SectionHeader, Select, Tabs, Textarea } from '../../components/ui'
 import { TaskImportModal } from '../../components/TaskImportModal'
 import { TaskAttachments } from '../../components/TaskAttachments'
 import { TaskRow } from '../../components/study'
@@ -406,19 +406,10 @@ export function WorkPage() {
         open={modal}
         onClose={() => setModal(false)}
         title={editing ? 'Edit task' : 'Add a new task'}
-        description="Every field below actually changes how the task is prioritised, reminded or displayed."
+        description="Just the basics are needed. Open More options for times, reminders, pictures and more."
         size="lg"
         footer={<><Button variant="ghost" onClick={() => setModal(false)}>Cancel</Button>{editing ? <Button variant="danger" onClick={() => { setDeleteId(editing.id); setModal(false) }}><Trash2 size={13} /> Delete</Button> : null}<Button onClick={save}>{editing ? 'Save changes' : 'Add task'}</Button></>}
       >
-        <div className="mb-4 rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--primary-faint)' }}>
-          <Field label="Paste task details — we’ll fill the fields" hint="Local pattern matching, not AI. Check the result before saving; you can then edit every field normally.">
-            <div className="flex gap-2">
-              <Textarea rows={2} value={quickText} onChange={(e) => setQuickText(e.target.value)} placeholder="e.g. Science test: Cells unit test tomorrow at 9am, about 60 minutes, high priority" className="!min-h-[52px]" />
-              <Button type="button" variant="secondary" onClick={smartFill} disabled={!quickText.trim()}><Wand2 size={14} /> Fill</Button>
-            </div>
-          </Field>
-          {quickError ? <p className="mt-1.5 text-[0.65rem]" style={{ color: 'var(--accent)' }}>{quickError}</p> : null}
-        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Task title" className="sm:col-span-2">
             <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Complete algebra worksheet" autoFocus />
@@ -441,57 +432,77 @@ export function WorkPage() {
               <option value="revision">Revision</option>
             </Select>
           </Field>
-          <Field label="Due date"><Input type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} /></Field>
-          <Field label="Due time"><Input type="time" value={draft.dueTime} onChange={(e) => setDraft({ ...draft, dueTime: e.target.value })} /></Field>
-          <Field label="Start date" hint="Optional; used for planning context."><Input type="date" value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} /></Field>
-          <Field label="Estimated minutes"><Input type="number" min={5} step={5} value={draft.estMinutes} onChange={(e) => setDraft({ ...draft, estMinutes: e.target.value })} /></Field>
-          <Field label="Priority">
-            <Select value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) as 1 | 2 | 3 })}>
-              <option value={1}>1 · Low</option>
-              <option value={2}>2 · Medium</option>
-              <option value={3}>3 · High</option>
-            </Select>
+          <Field label="Due date">
+            <Input type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} />
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {[{ label: 'Today', days: 0 }, { label: 'Tomorrow', days: 1 }, { label: 'In a week', days: 7 }].map((q) => {
+                const d = new Date(); d.setDate(d.getDate() + q.days)
+                const key = dateKey(d)
+                return <button key={q.label} type="button" className="chip" data-active={draft.dueDate === key} onClick={() => setDraft({ ...draft, dueDate: key })}>{q.label}</button>
+              })}
+            </div>
           </Field>
-          <Field label="Repeats" hint="Completing a recurring task creates the next occurrence automatically.">
-            <Select value={draft.recurrence} onChange={(e) => setDraft({ ...draft, recurrence: e.target.value as Task['recurrence'] })}>
-              <option value="none">Does not repeat</option>
-              <option value="daily">Every day</option>
-              <option value="weekly">Every week</option>
-            </Select>
-          </Field>
-          <Field label="Description" className="sm:col-span-2">
-            <Textarea rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="What exactly needs doing? Break it into a clear outcome." />
-          </Field>
-          <div className="sm:col-span-2">
-            <TaskAttachments value={draft.attachments ?? []} onChange={(attachments) => setDraft({ ...draft, attachments })} />
-          </div>
-          <Field label="Reminders" className="sm:col-span-2" hint="Multiple reminders are supported. They automatically move if this deadline changes.">
+          <Field label="How important?">
             <div className="flex flex-wrap gap-1.5">
-              {REMINDER_OFFSETS.map((offset) => (
-                <button key={offset.minutes} type="button" className="chip" data-active={draft.reminders.includes(offset.minutes)} onClick={() => setDraft({ ...draft, reminders: draft.reminders.includes(offset.minutes) ? draft.reminders.filter((m) => m !== offset.minutes) : [...draft.reminders, offset.minutes] })}>
-                  {offset.label}
-                </button>
-              ))}
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <Input type="datetime-local" className="!w-auto" aria-label="Custom reminder date and time" onChange={(e) => {
-                if (!e.target.value) return
-                const minutes = Math.max(1, Math.round((new Date(`${draft.dueDate}T${draft.dueTime}:00`).getTime() - new Date(e.target.value).getTime()) / 60000))
-                setDraft({ ...draft, reminders: [...new Set([...draft.reminders, minutes])] })
-              }} />
-              <span className="text-[0.65rem] faint">Add a custom reminder</span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {draft.reminders.sort((a, b) => a - b).map((m) => <span key={m} className="badge badge-primary">{offsetLabel(m)} <button onClick={() => setDraft({ ...draft, reminders: draft.reminders.filter((x) => x !== m) })} aria-label={`Remove ${offsetLabel(m)} reminder`}><X size={9} /></button></span>)}
-              {!draft.reminders.length ? <span className="text-[0.65rem] faint">No reminders selected.</span> : null}
+              {([[1, 'Low'], [2, 'Medium'], [3, 'High']] as const).map(([p, label]) => <button key={p} type="button" className="chip" data-active={draft.priority === p} onClick={() => setDraft({ ...draft, priority: p })}>{label}</button>)}
             </div>
           </Field>
-          {(draft.type === 'test' || draft.type === 'exam') ? (
-            <>
-              <Field label="Past paper / revision resource" className="sm:col-span-2"><Input value={draft.pastPaper} onChange={(e) => setDraft({ ...draft, pastPaper: e.target.value })} placeholder="e.g. 2024 Paper 2, Q4–9 (read-only reference)" /></Field>
-              <Field label="Mark scheme / rubric" className="sm:col-span-2" hint="One item per line."><Textarea rows={2} value={draft.rubric} onChange={(e) => setDraft({ ...draft, rubric: e.target.value })} placeholder="Structured questions 60%&#10;Extended answer 40%" /></Field>
-            </>
-          ) : null}
+          <MoreOptions className="sm:col-span-2" defaultOpen={Boolean(editing)} summary={`Due ${draft.dueTime} · about ${draft.estMinutes || '?'} min · ${draft.reminders.length} reminder${draft.reminders.length === 1 ? '' : 's'}${draft.recurrence !== 'none' ? ` · repeats ${draft.recurrence}` : ''} · description, pictures, fill from text`}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2 rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--primary-faint)' }}>
+                <Field label="Paste task details — we’ll fill the fields" hint="Local pattern matching, not AI. Check the result before saving; you can then edit every field normally.">
+                  <div className="flex gap-2">
+                    <Textarea rows={2} value={quickText} onChange={(e) => setQuickText(e.target.value)} placeholder="e.g. Science test: Cells unit test tomorrow at 9am, about 60 minutes, high priority" className="!min-h-[52px]" />
+                    <Button type="button" variant="secondary" onClick={smartFill} disabled={!quickText.trim()}><Wand2 size={14} /> Fill</Button>
+                  </div>
+                </Field>
+                {quickError ? <p className="mt-1.5 text-[0.65rem]" style={{ color: 'var(--accent)' }}>{quickError}</p> : null}
+              </div>
+              <Field label="Due time"><Input type="time" value={draft.dueTime} onChange={(e) => setDraft({ ...draft, dueTime: e.target.value })} /></Field>
+              <Field label="Start date" hint="Optional; used for planning context."><Input type="date" value={draft.startDate} onChange={(e) => setDraft({ ...draft, startDate: e.target.value })} /></Field>
+              <Field label="Estimated minutes"><Input type="number" min={5} step={5} value={draft.estMinutes} onChange={(e) => setDraft({ ...draft, estMinutes: e.target.value })} /></Field>
+              <Field label="Repeats" hint="Completing a recurring task creates the next occurrence automatically.">
+                <Select value={draft.recurrence} onChange={(e) => setDraft({ ...draft, recurrence: e.target.value as Task['recurrence'] })}>
+                  <option value="none">Does not repeat</option>
+                  <option value="daily">Every day</option>
+                  <option value="weekly">Every week</option>
+                </Select>
+              </Field>
+              <Field label="Description" className="sm:col-span-2">
+                <Textarea rows={3} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="What exactly needs doing? Break it into a clear outcome." />
+              </Field>
+              <div className="sm:col-span-2">
+                <TaskAttachments value={draft.attachments ?? []} onChange={(attachments) => setDraft({ ...draft, attachments })} />
+              </div>
+              <Field label="Reminders" className="sm:col-span-2" hint="Multiple reminders are supported. They automatically move if this deadline changes.">
+                <div className="flex flex-wrap gap-1.5">
+                  {REMINDER_OFFSETS.map((offset) => (
+                    <button key={offset.minutes} type="button" className="chip" data-active={draft.reminders.includes(offset.minutes)} onClick={() => setDraft({ ...draft, reminders: draft.reminders.includes(offset.minutes) ? draft.reminders.filter((m) => m !== offset.minutes) : [...draft.reminders, offset.minutes] })}>
+                      {offset.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <Input type="datetime-local" className="!w-auto" aria-label="Custom reminder date and time" onChange={(e) => {
+                    if (!e.target.value) return
+                    const minutes = Math.max(1, Math.round((new Date(`${draft.dueDate}T${draft.dueTime}:00`).getTime() - new Date(e.target.value).getTime()) / 60000))
+                    setDraft({ ...draft, reminders: [...new Set([...draft.reminders, minutes])] })
+                  }} />
+                  <span className="text-[0.65rem] faint">Add a custom reminder</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {draft.reminders.sort((a, b) => a - b).map((m) => <span key={m} className="badge badge-primary">{offsetLabel(m)} <button onClick={() => setDraft({ ...draft, reminders: draft.reminders.filter((x) => x !== m) })} aria-label={`Remove ${offsetLabel(m)} reminder`}><X size={9} /></button></span>)}
+                  {!draft.reminders.length ? <span className="text-[0.65rem] faint">No reminders selected.</span> : null}
+                </div>
+              </Field>
+              {(draft.type === 'test' || draft.type === 'exam') ? (
+                <>
+                  <Field label="Past paper / revision resource" className="sm:col-span-2"><Input value={draft.pastPaper} onChange={(e) => setDraft({ ...draft, pastPaper: e.target.value })} placeholder="e.g. 2024 Paper 2, Q4–9 (read-only reference)" /></Field>
+                  <Field label="Mark scheme / rubric" className="sm:col-span-2" hint="One item per line."><Textarea rows={2} value={draft.rubric} onChange={(e) => setDraft({ ...draft, rubric: e.target.value })} placeholder="Structured questions 60%&#10;Extended answer 40%" /></Field>
+                </>
+              ) : null}
+            </div>
+          </MoreOptions>
         </div>
       </Modal>
 

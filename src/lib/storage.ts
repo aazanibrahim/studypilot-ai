@@ -4,6 +4,7 @@ import { defaultAppearance, LIGHT_BASE, DARK_BASE } from '../data/themes'
 import { defaultShop } from '../data/shop'
 import { computeMastery } from './mastery'
 import { dateKey, monthKey, uid } from './utils'
+import { defaultFeatureAccess } from './features'
 
 export const STORAGE_KEY = 'studypilot:v1'
 export const ONBOARDING_KEY = 'studypilot:onboarded:v1'
@@ -103,6 +104,8 @@ function normaliseProfile(p: Profile, index: number): Profile {
         {
           enabled: true,
           sound: true,
+          effects: true,
+          clicks: true,
           volume: 0.6,
           quietHours: { enabled: false, start: '21:30', end: '07:00' },
           dnd: false,
@@ -147,7 +150,8 @@ function normaliseProfile(p: Profile, index: number): Profile {
         { communityOptIn: true, leaderboardOptIn: true, profileVisible: true, anonymous: false, hideStats: false, hideXp: false, hideStreak: false, hideAchievements: false },
         p.preferences?.privacy ?? {},
       ),
-      gamification: deepMerge({ enabled: true, animations: true, challenges: true }, p.preferences?.gamification ?? {}),
+      // Shop / leaderboard / XP default by grade (off for grade 8+) when older saved data has no value.
+      gamification: deepMerge({ enabled: true, animations: true, challenges: true, ...defaultFeatureAccess(p.gradeLevel, p.role) }, p.preferences?.gamification ?? {}),
     },
   }
 }
@@ -238,6 +242,7 @@ export function normaliseState(raw: unknown): AppState {
     firedReminders: Array.isArray(state.firedReminders) ? state.firedReminders : [],
     lastLeaderboardMonth: state.lastLeaderboardMonth || monthKey(),
     settingsVersion: state.settingsVersion ?? 1,
+    parentControls: state.parentControls && typeof state.parentControls === 'object' ? state.parentControls : {},
   }
 }
 

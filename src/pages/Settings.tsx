@@ -5,7 +5,7 @@ import {
   Accessibility, ArrowDown, ArrowUp, Bell, BookOpen, BrainCircuit, Check, ChevronRight, Clock3, Database,
   Download, Eye, EyeOff, FileJson, Focus, Gauge, GraduationCap, Grid3x3, Image, Info, LayoutDashboard, Mail, Moon, Palette,
   Plus, RotateCcw, Save, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Timer, Trash2,
-  Type, Upload, UserRound, Users, Volume2, Wand2, Zap, Monitor, TriangleAlert, Copy, Pencil
+  Target, Type, Upload, UserRound, Users, Volume2, Wand2, Zap, Monitor, TriangleAlert, Copy, Pencil
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { GOOGLE_CLIENT_ID, useAuth } from '../store/AuthStore'
@@ -18,6 +18,8 @@ import { AVATARS, defaultWidgets } from '../data/seed'
 import { FREE_AVATARS, isAvatarOwned } from '../data/shop'
 import { defaultAppearance, LIGHT_BASE, DARK_BASE, THEME_PRESETS, DARK_BASE as DARK, LIGHT_BASE as LIGHT } from '../data/themes'
 import { notificationSound, REMINDER_OFFSETS } from '../lib/reminders'
+import { playEffect } from '../lib/sfx'
+import { FEATURE_INFO, FEATURE_KEYS, FOCUS_DEFAULT_GRADE } from '../lib/features'
 import { contrastRatio, downloadFile, minutesLabel, roleLabel, themeWarnings } from '../lib/utils'
 import { Avatar, Button, Card, ConfirmDialog, Field, Input, Modal, Progress, SectionHeader, Select, Slider, Tabs, Textarea, Toggle } from '../components/ui'
 
@@ -26,16 +28,16 @@ type Section = 'account' | 'appearance' | 'dashboard' | 'parent' | 'teacher' | '
 const CATEGORIES: { id: Section; label: string; icon: typeof Palette; keywords: string; roles?: Profile['role'][] }[] = [
   { id: 'account', label: 'Account & profile', icon: UserRound, keywords: 'name avatar role grade profile demo' },
   { id: 'appearance', label: 'Appearance & themes', icon: Palette, keywords: 'theme colour color dark light system font radius animation contrast accessibility background gradient preset custom export import' },
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, keywords: 'widgets layout navigation sidebar top default homepage reset dense confetti' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, keywords: 'widgets layout navigation sidebar top default homepage reset dense confetti start here setup steps' },
   { id: 'parent', label: 'Parent controls', icon: Users, keywords: 'children reports weekly monthly grades quizzes study time suggestions', roles: ['parent'] },
   { id: 'teacher', label: 'Teacher settings', icon: GraduationCap, keywords: 'classroom assignment homework test exam due date time notify students publish defaults', roles: ['teacher'] },
   { id: 'study', label: 'Study preferences', icon: BookOpen, keywords: 'grade goal hours days subjects learning difficulty quiz questions time grading boundaries date week language focus break' },
   { id: 'ai', label: 'AI preferences', icon: BrainCircuit, keywords: 'explanation tone detail recommendation adaptive weak question types planning', roles: ['student'] },
-  { id: 'notifications', label: 'Notifications', icon: Bell, keywords: 'reminders quiet hours dnd sound volume desktop homework exam revision browser push' },
+  { id: 'notifications', label: 'Notifications', icon: Bell, keywords: 'reminders quiet hours dnd sound effects sfx click sounds volume desktop homework exam revision browser push' },
   { id: 'popquiz', label: 'Pop quizzes', icon: Zap, keywords: 'pop quiz frequency weak topics schedule random sound animation preview', roles: ['student'] },
   { id: 'privacy', label: 'Community & privacy', icon: ShieldCheck, keywords: 'leaderboard community anonymous visibility stats xp streak achievements', roles: ['student'] },
   { id: 'focus', label: 'Focus mode', icon: Timer, keywords: 'pomodoro timer break ambient rain ocean forest background immersive', roles: ['student'] },
-  { id: 'gamification', label: 'Gamification', icon: Sparkles, keywords: 'xp achievements challenges animations celebrate', roles: ['student'] },
+  { id: 'gamification', label: 'Gamification', icon: Sparkles, keywords: 'xp levels achievements challenges animations celebrate shop coins leaderboard focus parent', roles: ['student'] },
   { id: 'data', label: 'Data management', icon: Database, keywords: 'export import backup reset clear history demo data themes settings' },
 ]
 
@@ -89,7 +91,7 @@ export function SettingsPage() {
   const {
     state, activeProfile, activeStudent, updateProfile, updatePrefs, setGradeLevel, applyThemePreset, saveCustomTheme,
     applyCustomTheme, deleteCustomTheme, resetCategory, resetAllSettings, resetDemoData, clearStudyHistory,
-    importState, exportState, restartOnboarding, equipAvatar,
+    importState, exportState, restartOnboarding, equipAvatar, features,
   } = useApp()
   const [query, setQuery] = useState('')
   const [section, setSection] = useState<Section>('appearance')
@@ -333,7 +335,7 @@ export function SettingsPage() {
                   </div>
                   {activeProfile.role === 'student' ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Link to="/shop" className="text-[0.68rem] font-semibold" style={{ color: 'var(--primary)' }}>Buy more profile pictures →</Link>
+                      {features.shop.on ? <Link to="/shop" className="text-[0.68rem] font-semibold" style={{ color: 'var(--primary)' }}>Buy more profile pictures →</Link> : null}
                       <span className="text-[0.62rem] faint">Free pictures and anything you own appear here.</span>
                     </div>
                   ) : null}
@@ -634,7 +636,7 @@ export function SettingsPage() {
                     <Select value={prefs.dashboard.defaultPage} onChange={(e) => updatePrefs('dashboard', { defaultPage: e.target.value })}>
                       <option value="/">Home / dashboard</option>
                       {activeProfile.role === 'student' ? <>
-                        <option value="/subjects">Subjects</option><option value="/work">My Work</option><option value="/learn">My Learning</option><option value="/assistant">AI assistant</option><option value="/progress">Progress</option><option value="/focus">Focus Mode</option><option value="/leaderboard">Leaderboard</option>
+                        <option value="/subjects">Subjects</option><option value="/work">My Work</option><option value="/learn">My Learning</option><option value="/assistant">AI assistant</option><option value="/progress">Progress</option><option value="/focus">Focus Mode</option>{features.leaderboard.on ? <option value="/leaderboard">Leaderboard</option> : null}
                       </> : activeProfile.role === 'teacher' ? <>
                         <option value="/classroom">Classrooms</option><option value="/assignments">Assignments</option><option value="/analytics">Class analytics</option><option value="/announcements">Announcements</option>
                       </> : <>
@@ -646,6 +648,7 @@ export function SettingsPage() {
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <Toggle checked={prefs.dashboard.dense} onChange={(v) => updatePrefs('dashboard', { dense: v })} label="Compact dashboard density" description="Tighter gutters and more information on screen." />
                   <Toggle checked={prefs.dashboard.showConfetti} onChange={(v) => updatePrefs('dashboard', { showConfetti: v })} label="Celebration bursts" description="Confetti on achievement unlocks when animations are enabled." />
+                  {isStudent ? <Toggle checked={!prefs.dashboard.startHereDismissed} onChange={(v) => updatePrefs('dashboard', { startHereDismissed: !v })} label="“Start here” card" description="Show the three setup steps at the top of your dashboard. Demo accounts only see it while a step is missing." /> : null}
                 </div>
               </Card>
 
@@ -818,6 +821,8 @@ export function SettingsPage() {
                   <Toggle checked={prefs.notifications.enabled} onChange={(v) => updatePrefs('notifications', { enabled: v })} label="Enable notifications" description="All reminder generation uses this master switch." />
                   <Toggle checked={prefs.notifications.dnd} onChange={(v) => updatePrefs('notifications', { dnd: v })} label="Do Not Disturb" description="No sound or desktop pop-ups; notifications still collect in-app." />
                   <Toggle checked={prefs.notifications.sound} onChange={(v) => updatePrefs('notifications', { sound: v })} label="Sound" description="Soft locally generated chime." />
+                  <Toggle checked={prefs.notifications.effects !== false} onChange={(v) => { updatePrefs('notifications', { effects: v }); if (v) playEffect('correct', prefs.notifications.volume) }} label="Sound effects" description="Short sounds for right and wrong answers, finished tasks and quizzes, focus sessions, badges and purchases." />
+                  <Toggle checked={prefs.notifications.effects !== false && prefs.notifications.clicks !== false} disabled={prefs.notifications.effects === false} onChange={(v) => updatePrefs('notifications', { clicks: v })} label="Click sounds" description="A soft tick when you press any button. Needs Sound effects on." />
                   <div><div className="flex items-center justify-between text-xs mb-1"><span className="font-medium flex items-center gap-1"><Volume2 size={12} /> Volume</span><span className="faint">{Math.round(prefs.notifications.volume * 100)}%</span></div><Slider value={prefs.notifications.volume} min={0} max={1} step={0.05} onChange={(v) => { updatePrefs('notifications', { volume: v }); notificationSound(v) }} /></div>
                 </div>
                 <div className="mt-4 rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
@@ -922,6 +927,21 @@ export function SettingsPage() {
 
           {section === 'gamification' ? (
             <>
+              <Card className="card-pad">
+                <SectionHeader title="Rewards and focus" description={`Switch off the parts that pull attention away from studying. They leave the sidebar when off. Nothing is deleted.${(activeProfile.gradeLevel ?? 0) >= FOCUS_DEFAULT_GRADE ? ' Grade 8 and above start with these off.' : ''}`} icon={<Target size={16} />} />
+                <div className="mt-4 space-y-3">
+                  {FEATURE_KEYS.map((key) => (
+                    <Toggle
+                      key={key}
+                      checked={features[key].on}
+                      disabled={features[key].blockedByParent}
+                      onChange={(v) => updatePrefs('gamification', { [key]: v })}
+                      label={FEATURE_INFO[key].label}
+                      description={features[key].blockedByParent ? 'Turned off by your parent. Ask them if you want it back.' : FEATURE_INFO[key].description}
+                    />
+                  ))}
+                </div>
+              </Card>
               <Card className="card-pad">
                 <SectionHeader title="Gamification" description="Optional. Turning it off hides XP, badges and celebrations without touching learning data." icon={<Sparkles size={16} />} />
                 <div className="mt-4 space-y-3">

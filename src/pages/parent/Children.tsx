@@ -8,13 +8,14 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, T
 import { useApp } from '../../store/AppStore'
 import { buildParentSummary, parentReportRows } from '../../lib/parent'
 import { minutesLabel, relativeDay } from '../../lib/utils'
-import { Avatar, Card, EmptyState, Progress, SectionHeader, Tabs } from '../../components/ui'
+import { Avatar, Card, EmptyState, Progress, SectionHeader, Tabs, Toggle } from '../../components/ui'
+import { FEATURE_INFO, FEATURE_KEYS, featureStatus } from '../../lib/features'
 import { MasteryBar, TaskRow } from '../../components/study'
 
 type Tab = 'overview' | 'work' | 'progress'
 
 export function ParentChildrenPage() {
-  const { state, activeProfile } = useApp()
+  const { state, activeProfile, setParentControl } = useApp()
   const [params, setParams] = useSearchParams()
   const linked = (activeProfile.linkedChildren ?? []).map((id) => state.profiles.find((p) => p.id === id && p.role === 'student')).filter(Boolean)
   const initial = params.get('child') ?? linked[0]?.id ?? ''
@@ -52,7 +53,7 @@ export function ParentChildrenPage() {
         <div>
           <p className="eyebrow">Family learning view</p>
           <h1 className="display-title mt-1 text-3xl md:text-4xl">Children</h1>
-          <p className="mt-1.5 max-w-xl text-sm faint">Everything here is read-only. Parents can see their child’s work and progress but never change it.</p>
+          <p className="mt-1.5 max-w-xl text-sm faint">Everything here is read-only. Parents can see their child’s work and progress but never change it. The one thing you can change is which reward features your child sees.</p>
         </div>
         <Link to={`/reports?child=${child.id}`} className="btn btn-primary"><ClipboardList size={14} /> Open report</Link>
       </div>
@@ -139,6 +140,24 @@ export function ParentChildrenPage() {
 
           <div className="space-y-4">
             <Card className="card-pad">
+              <SectionHeader title="Focus controls" description={`Choose what ${child.displayName.split(' ')[0]} can use`} icon={<ShieldCheck size={15} />} />
+              <div className="mt-3 space-y-3">
+                {(() => {
+                  const status = featureStatus(child, state.parentControls?.[child.id])
+                  return FEATURE_KEYS.map((key) => (
+                    <Toggle
+                      key={key}
+                      checked={!status[key].blockedByParent}
+                      onChange={(allowed) => setParentControl(child.id, key, allowed)}
+                      label={`Allow ${FEATURE_INFO[key].label}`}
+                      description={status[key].blockedByParent ? 'Blocked: hidden from your child and they cannot switch it on.' : status[key].on ? 'Allowed and switched on by your child.' : 'Allowed, but your child has it switched off.'}
+                    />
+                  ))
+                })()}
+              </div>
+              <p className="mt-3 text-[0.62rem] faint leading-relaxed">Blocking hides the page from your child’s sidebar and hides its counters, so they can focus on studying. Coins, XP and results are kept, not deleted.</p>
+            </Card>
+            <Card className="card-pad">
               <SectionHeader title="Upcoming" description="Exams and deadlines" icon={<CalendarDays size={15} />} />
               <div className="mt-2">
                 {data.tasks.filter((t) => !t.completed).sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime()).slice(0, 4).map((t) => <TaskRow key={t.id} task={t} subject={data.subjects.find((s) => s.id === t.subjectId)} compact format={activeProfile.preferences.study.dateFormat} />)}
@@ -150,7 +169,7 @@ export function ParentChildrenPage() {
               <div className="mt-2 space-y-2">{summary.suggestions.slice(0, 3).map((s, i) => <p key={i} className="rounded-lg border p-2.5 text-[0.68rem] muted leading-relaxed" style={{ borderColor: 'var(--border)' }}>{s}</p>)}</div>
             </Card>
             <Card className="card-pad">
-              <div className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5" style={{ color: 'var(--primary)' }} /><p className="text-[0.65rem] faint leading-relaxed">Academic access is read-only and limited to the fictional linked family. Parents cannot change anything. Student notes, answers and personal appearance settings are not exposed.</p></div>
+              <div className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5" style={{ color: 'var(--primary)' }} /><p className="text-[0.65rem] faint leading-relaxed">Academic access is read-only and limited to the fictional linked family. Parents cannot change schoolwork, grades or settings, only the focus controls above. Student notes, answers and personal appearance settings are not exposed.</p></div>
             </Card>
           </div>
         </div>

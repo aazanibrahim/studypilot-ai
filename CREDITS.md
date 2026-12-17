@@ -20,6 +20,7 @@ leaderboard, teacher publishing, parent reports, import/export and tests all fun
 | Tailwind CSS | MIT | Utility styling layered over CSS variables |
 | Lucide React | ISC | Consistent icon system |
 | Recharts | MIT | Study activity, mastery, grade and class charts |
+| Tesseract.js | Apache-2.0 | Reading text from syllabus photos in the browser (quiz maker and Generate); its engine and English language data download from the jsDelivr CDN on first use |
 | React Router DOM | MIT | Client-side routing |
 | Vitest | MIT | Automated algorithm tests |
 | clsx | MIT | Conditional class names |
@@ -41,7 +42,7 @@ These packages are installed via npm; their full licence texts live in their res
 
 - Avatars are native emoji (rendered by the operating system) – no external avatar images.
 - Background patterns, gradients, grids, orbit/wave motifs and the logo are generated with CSS.
-- Focus ambient sounds and notification chimes are synthesised locally using the Web Audio API.
+- Focus ambient sounds, notification chimes and sound effects are synthesised locally using the Web Audio API.
   There are no downloaded audio files or third-party samples.
 - No stock photography, copyrighted illustrations or scraped textbook content is included.
 - Question content and explanations were authored for this project, including templated
@@ -84,9 +85,8 @@ No real student data was used to train, test or demonstrate the app.
 
 | Team member | Actual contribution |
 |---|---|
-| _(add name)_ | _(e.g. problem research, onboarding copy, testing, presentation)_ |
-| _(add name)_ | _(e.g. UI polish, teacher flow review, documentation)_ |
-| _(add name)_ | _(e.g. demo rehearsal, accessibility checks, Q&A prep)_ |
+| Aazan (Grade 7B) | AI study planner and “Why this?” reasons; mastery, quizzes and Hard Mode; My Subjects, sign-in and the Start here card |
+| Ayyat (Grade 7B) | My Work tasks and reminders; notes, flashcards, My Progress and grades; teacher and parent views, Focus Mode and rewards |
 
 All team members should be able to explain:
 

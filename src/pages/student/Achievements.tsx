@@ -15,7 +15,7 @@ const ICONS: Record<string, typeof Trophy> = {
 }
 
 export function AchievementsPage() {
-  const { activeProfile, activeStudent, updatePrefs, state } = useApp()
+  const { activeProfile, activeStudent, updatePrefs, state, features } = useApp()
   const gamification = activeProfile.preferences.gamification
   const streak = studyStreak(activeStudent.sessions)
   const level = levelForXp(activeStudent.xp)
@@ -49,7 +49,7 @@ export function AchievementsPage() {
 
       <Card className="overflow-hidden">
         <div className="grid gap-5 p-5 md:grid-cols-[1.3fr_1fr] md:p-6" style={{ background: 'linear-gradient(120deg, color-mix(in srgb, var(--secondary) 12%, var(--surface)), var(--surface) 55%, color-mix(in srgb, var(--primary) 9%, var(--surface)))' }}>
-          <div>
+          {features.xp.on ? <div>
             <div className="flex items-center gap-3">
               <Ring value={level.progress * 100} size={74} stroke={7} color="var(--secondary)">
                 <span className="text-lg font-bold numeric">{level.level}</span>
@@ -61,8 +61,8 @@ export function AchievementsPage() {
               </div>
             </div>
             <Progress value={level.progress * 100} color="var(--secondary)" className="mt-3" />
-            <p className="mt-2 text-[0.68rem] faint">XP comes from quizzes, focus sessions, task completion and achievement rewards. It is never bought or hand-edited.</p>
-          </div>
+            <p className="mt-2 text-[0.68rem] faint">XP comes from quizzes, focus sessions and achievement rewards. Completing tasks gives no XP, so nobody can farm it by ticking boxes. It is never bought or hand-edited.</p>
+          </div> : <div><p className="eyebrow">Badges</p><p className="display-title mt-1 text-2xl">{unlockedCount} earned</p><p className="mt-2 text-[0.68rem] faint">XP and levels are switched off, so only badges are shown here.</p></div>}
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'color-mix(in srgb, var(--surface) 75%, transparent)' }}><Flame size={15} className="mx-auto" style={{ color: 'var(--accent)' }} /><p className="mt-1 text-lg font-bold numeric">{streak}</p><p className="text-[0.58rem] faint">day streak</p></div>
             <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'color-mix(in srgb, var(--surface) 75%, transparent)' }}><Award size={15} className="mx-auto" style={{ color: 'var(--secondary)' }} /><p className="mt-1 text-lg font-bold numeric">{unlockedCount}/{ACHIEVEMENTS.length}</p><p className="text-[0.58rem] faint">badges</p></div>
@@ -111,7 +111,7 @@ export function AchievementsPage() {
                 <p className="mt-0.5 text-[0.68rem] faint leading-relaxed">{achievement.description}</p>
                 <div className="mt-2.5 flex items-center justify-between">
                   <span className="text-[0.6rem] faint">{isUnlocked ? `Unlocked ${relativeDay(record!.unlockedAt)}` : progress ? `${progress.value}/${progress.target} ${progress.label}` : 'Keep going'}</span>
-                  <span className="text-[0.6rem] font-semibold" style={{ color: isUnlocked ? 'var(--secondary)' : 'var(--text-faint)' }}>+{achievement.xp} XP</span>
+                  <span className="text-[0.6rem] font-semibold" style={{ color: isUnlocked ? 'var(--secondary)' : 'var(--text-faint)' }}>{achievement.xp ? `+${achievement.xp} XP` : 'Badge only'}</span>
                 </div>
                 {!isUnlocked && progress ? <Progress value={(progress.value / progress.target) * 100} className="mt-2 !h-1" /> : null}
               </div>
@@ -122,7 +122,7 @@ export function AchievementsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-[0.68rem] faint" style={{ borderColor: 'var(--border)' }}>
         <p>Achievements are optional. You can disable gamification and celebration animations without losing any learning data.</p>
-        <div className="flex gap-2"><Link to="/settings" className="font-semibold" style={{ color: 'var(--primary)' }}>Gamification settings</Link><Link to="/leaderboard" className="font-semibold" style={{ color: 'var(--primary)' }}>Leaderboard →</Link></div>
+        <div className="flex gap-2"><Link to="/settings" className="font-semibold" style={{ color: 'var(--primary)' }}>Gamification settings</Link>{features.leaderboard.on ? <Link to="/leaderboard" className="font-semibold" style={{ color: 'var(--primary)' }}>Leaderboard →</Link> : null}</div>
       </div>
     </div>
   )

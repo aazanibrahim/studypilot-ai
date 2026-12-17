@@ -79,6 +79,9 @@ Settings → Notifications:
 - Enable all notifications.
 - Do Not Disturb (no sound or desktop pop-ups; in-app records still collect).
 - Sound on/off and volume.
+- Sound effects on/off (shares the volume): short sounds for right/wrong quiz answers, a finished quiz, ticking off a task, a finished focus session, a new badge and a shop purchase.
+- Click sounds on/off: a very short, quiet tick on every button, link, tab and checkbox (needs Sound effects on).
+- Every other action has its own sound when Sound effects is on: switches (up/down), pop-ups opening and closing, saved / info / warning / error messages, deleting, flashcard flips, flashcard ratings, sign-in (and a wrong PIN), level-ups, badges, tasks, quizzes, focus sessions and purchases. Only one plays at a time, so actions that show a message never double up.
 - Quiet hours with start/end (supports overnight windows).
 - Browser desktop notifications.
 - Per-category enable and default reminder offsets for homework, tests, exams, study, revision,
@@ -95,6 +98,10 @@ Every preference is independent per profile.
 Notification sounds are **generated at runtime** with the Web Audio API (a short sine chime).
 No external sound files are downloaded. The volume preference is applied to both the chime and
 desktop notification attempts.
+
+Sound effects (`lib/sfx.ts`) are generated the same way from short note lists, so there are no
+audio files to credit. They only follow something the student did (or a timer they started),
+are under a second long, and are switched off with Settings → Notifications → Sound effects.
 
 Ambient Focus sounds are also generated locally (filtered noise); see SETTINGS.md.
 

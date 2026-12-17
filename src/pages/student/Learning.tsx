@@ -12,7 +12,10 @@ import { buildQuiz } from '../../data/questions'
 import { weakTopics } from '../../lib/mastery'
 import { dateKey, minutesLabel, relativeDay, uid } from '../../lib/utils'
 import { quizTimeLimit } from '../../lib/quiz'
-import { Alert, Button, Card, EmptyState, Field, Input, Modal, Progress, SectionHeader, Select, Tabs, Textarea } from '../../components/ui'
+import { Alert, Button, Card, EmptyState, Field, Input, Modal, MoreOptions, Progress, SectionHeader, Select, Slider, Tabs, Textarea } from '../../components/ui'
+import { SyllabusPhoto } from '../../components/SyllabusPhoto'
+import { matchSyllabusTopics } from '../../lib/syllabus'
+import { emitSound } from '../../lib/sfx'
 
 type Tab = 'notes' | 'cards' | 'quiz' | 'generate' | 'history'
 
@@ -28,7 +31,7 @@ interface GeneratedBundle {
 export function LearningPage() {
   const {
     activeProfile, activeStudent, activeMastery, addNote, updateNote, deleteNote, addFlashcard,
-    updateFlashcard, deleteFlashcard, reviewFlashcard,
+    updateFlashcard, deleteFlashcard, reviewFlashcard, features,
   } = useApp()
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'notes')
@@ -45,6 +48,10 @@ export function LearningPage() {
   const [genSubject, setGenSubject] = useState(activeStudent.subjects[0]?.id ?? '')
   const [generated, setGenerated] = useState<GeneratedBundle | null>(null)
   const [generatedNote, setGeneratedNote] = useState('')
+  const [genCards, setGenCards] = useState(6)
+  const [genQuestions, setGenQuestions] = useState(5)
+  const [genSummary, setGenSummary] = useState(5)
+  const [syllabusNote, setSyllabusNote] = useState<{ ok: boolean; text: string; source: string } | null>(null)
 
   const [quizSubject, setQuizSubject] = useState(activeStudent.subjects[0]?.id ?? '')
   const [quizTopics, setQuizTopics] = useState<string[]>(() => {
@@ -62,7 +69,11 @@ export function LearningPage() {
     const nextTab = params.get('tab') as Tab | null
     if (nextTab) setTab(nextTab)
     const subject = params.get('subject')
-    if (subject) setSubjectFilter(subject)
+    if (subject) {
+      setSubjectFilter(subject)
+      // "Make a quiz" from a finished task opens the quiz builder on that task's subject.
+      if (nextTab === 'quiz' && activeStudent.subjects.some((s) => s.id === subject)) selectQuizSubject(subject)
+    }
   }, [params])
 
   const notes = useMemo(() => activeStudent.notes.filter((n) => {
@@ -90,6 +101,26 @@ export function LearningPage() {
     if (!subject) return setQuizTopics([])
     const subjectWeak = weak.filter((w) => w.subjectId === id).slice(0, 2).map((w) => w.topicKey)
     setQuizTopics(subjectWeak.length ? subjectWeak : subject.chapters.flatMap((c) => c.topics.map((t) => t.key)).slice(0, 2))
+  }
+
+  // Picks quiz topics that the syllabus text mentions: this subject first, otherwise another subject that matches.
+  const applySyllabusToQuiz = (text: string) => {
+    const topicsOf = (subjectId: string) => (activeStudent.subjects.find((s) => s.id === subjectId)?.chapters ?? []).flatMap((c) => c.topics.map((t) => ({ key: t.key, name: t.name })))
+    const names = (subjectId: string, keys: string[]) => topicsOf(subjectId).filter((t) => keys.includes(t.key)).map((t) => t.name).join(', ')
+    let subjectId = quizSubject
+    let keys = matchSyllabusTopics(text, topicsOf(subjectId))
+    if (!keys.length) {
+      const other = activeStudent.subjects.find((s) => s.id !== quizSubject && matchSyllabusTopics(text, topicsOf(s.id)).length)
+      if (other) { subjectId = other.id; keys = matchSyllabusTopics(text, topicsOf(other.id)) }
+    }
+    if (!keys.length) {
+      setSyllabusNote({ ok: false, text: 'None of the quiz-bank topics were found in this syllabus text. Pick topics yourself, or', source: text })
+      return
+    }
+    if (subjectId !== quizSubject) setQuizSubject(subjectId)
+    setQuizTopics(keys)
+    const subjectName = activeStudent.subjects.find((s) => s.id === subjectId)?.name ?? ''
+    setSyllabusNote({ ok: true, text: `Picked from your syllabus${subjectId !== quizSubject ? ` (switched to ${subjectName})` : ''}: ${names(subjectId, keys)}.`, source: text })
   }
 
   const openNote = (note?: Note) => {
@@ -126,9 +157,9 @@ export function LearningPage() {
 
   const generate = () => {
     if (genText.trim().length < 40) return
-    const summary = summariseText(genText, 5)
-    const flashcardDraft = generateFlashcards(genText, genTitle, 6)
-    const quizDraft = generateQuizDraft(genText, genTitle, 5)
+    const summary = summariseText(genText, genSummary)
+    const flashcardDraft = generateFlashcards(genText, genTitle, genCards)
+    const quizDraft = generateQuizDraft(genText, genTitle, genQuestions)
     setGenerated({
       title: genTitle,
       summary,
@@ -338,29 +369,14 @@ export function LearningPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="card-pad lg:col-span-2">
             <SectionHeader title="Build a personalised quiz" description="Questions come from verified templates; weak-topic weighting uses your real mastery data." icon={<BrainCircuit size={16} />} />
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Subject">
-                <Select value={quizSubject} onChange={(e) => selectQuizSubject(e.target.value)}>
-                  {activeStudent.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </Select>
-              </Field>
-              <Field label="Difficulty" hint="Standard or Hard quizzes with 5+ questions are eligible for the leaderboard.">
-                <Select value={quizDifficulty} onChange={(e) => setQuizDifficulty(e.target.value as typeof quizDifficulty)}>
-                  <option value="easy">Easy · foundations</option>
-                  <option value="standard">Standard · grade-appropriate</option>
-                  <option value="hard">Hard · reasoning & multi-step</option>
-                </Select>
-              </Field>
-              <Field label={`Questions: ${quizCount}`}>
-                <input type="range" min={5} max={12} value={quizCount} onChange={(e) => setQuizCount(Number(e.target.value))} className="w-full" aria-label="Question count" />
-              </Field>
-              <Field label="Timer">
-                <div className="flex items-center gap-2 text-xs">
-                  <button className="chip" data-active={quizTimed || quizDifficulty === 'hard'} onClick={() => setQuizTimed(true)}><Clock3 size={11} /> Timed</button>
-                  <button className="chip" data-active={!quizTimed && quizDifficulty !== 'hard'} disabled={quizDifficulty === 'hard'} title={quizDifficulty === 'hard' ? 'Hard Mode is always timed' : undefined} onClick={() => setQuizTimed(false)}>Untimed</button>
-                  {quizTimed || quizDifficulty === 'hard' ? <span className="faint">{minutesLabel((quizTimeLimit(quizDifficulty, activeProfile.preferences.study.quizTimeLimitSeconds, true) ?? 0) / 60)}{quizDifficulty === 'hard' ? ' · Hard Mode: shorter, always timed' : ''}</span> : null}
-                </div>
-              </Field>
+            <Field label="Subject" className="mt-4">
+              <Select value={quizSubject} onChange={(e) => selectQuizSubject(e.target.value)}>
+                {activeStudent.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            </Field>
+            <div className="mt-4">
+              <SyllabusPhoto useLabel="Pick topics from this syllabus" hint="Add a photo of your syllabus and StudyPilot picks the quiz topics it mentions." onUse={applySyllabusToQuiz} />
+              {syllabusNote ? <p className="mt-1.5 text-[0.68rem]" style={{ color: syllabusNote.ok ? 'var(--primary)' : 'var(--text-muted)' }}>{syllabusNote.text}{!syllabusNote.ok ? <> <button type="button" className="font-semibold underline" onClick={() => { setGenText(syllabusNote.source); setGenTitle('Syllabus practice'); setGenSubject(quizSubject); changeTab('generate') }}>Make questions from the syllabus text instead</button></> : null}</p> : null}
             </div>
             <Field label="Topics" className="mt-4" hint="Tap to choose. Weak topics are selected first when available.">
               <div className="flex flex-wrap gap-1.5">
@@ -370,19 +386,40 @@ export function LearningPage() {
                 })}
               </div>
             </Field>
-            <Field label="Question types" className="mt-4">
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { id: 'mcq' as const, label: 'Multiple choice' },
-                  { id: 'truefalse' as const, label: 'True / false' },
-                  { id: 'multi' as const, label: 'Multiple answer' },
-                  { id: 'short' as const, label: 'Short answer' },
-                  { id: 'math' as const, label: 'Maths working' },
-                ].map((t) => <button key={t.id} className="chip" data-active={quizTypes.includes(t.id)} onClick={() => setQuizTypes(quizTypes.includes(t.id) ? (quizTypes.length > 1 ? quizTypes.filter((x) => x !== t.id) : quizTypes) : [...quizTypes, t.id])}>{t.label}</button>)}
+            <MoreOptions className="mt-4" label="More quiz options" summary={`${quizDifficulty === 'hard' ? 'Hard' : quizDifficulty === 'easy' ? 'Easy' : 'Standard'} · ${quizCount} questions · ${quizTimed || quizDifficulty === 'hard' ? 'timed' : 'untimed'} · ${quizTypes.length} question type${quizTypes.length === 1 ? '' : 's'}`}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Difficulty" hint="Standard or Hard quizzes with 5+ questions are eligible for the leaderboard.">
+                  <Select value={quizDifficulty} onChange={(e) => setQuizDifficulty(e.target.value as typeof quizDifficulty)}>
+                    <option value="easy">Easy · foundations</option>
+                    <option value="standard">Standard · grade-appropriate</option>
+                    <option value="hard">Hard · reasoning & multi-step</option>
+                  </Select>
+                </Field>
+                <Field label={`Questions: ${quizCount}`}>
+                  <input type="range" min={5} max={12} value={quizCount} onChange={(e) => setQuizCount(Number(e.target.value))} className="w-full" aria-label="Question count" />
+                </Field>
+                <Field label="Timer">
+                  <div className="flex items-center gap-2 text-xs">
+                    <button className="chip" data-active={quizTimed || quizDifficulty === 'hard'} onClick={() => setQuizTimed(true)}><Clock3 size={11} /> Timed</button>
+                    <button className="chip" data-active={!quizTimed && quizDifficulty !== 'hard'} disabled={quizDifficulty === 'hard'} title={quizDifficulty === 'hard' ? 'Hard Mode is always timed' : undefined} onClick={() => setQuizTimed(false)}>Untimed</button>
+                    {quizTimed || quizDifficulty === 'hard' ? <span className="faint">{minutesLabel((quizTimeLimit(quizDifficulty, activeProfile.preferences.study.quizTimeLimitSeconds, true) ?? 0) / 60)}{quizDifficulty === 'hard' ? ' · Hard Mode: shorter, always timed' : ''}</span> : null}
+                  </div>
+                </Field>
               </div>
-            </Field>
+              <Field label="Question types" className="mt-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'mcq' as const, label: 'Multiple choice' },
+                    { id: 'truefalse' as const, label: 'True / false' },
+                    { id: 'multi' as const, label: 'Multiple answer' },
+                    { id: 'short' as const, label: 'Short answer' },
+                    { id: 'math' as const, label: 'Maths working' },
+                  ].map((t) => <button key={t.id} className="chip" data-active={quizTypes.includes(t.id)} onClick={() => setQuizTypes(quizTypes.includes(t.id) ? (quizTypes.length > 1 ? quizTypes.filter((x) => x !== t.id) : quizTypes) : [...quizTypes, t.id])}>{t.label}</button>)}
+                </div>
+              </Field>
+            </MoreOptions>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3" style={{ borderColor: 'var(--border)', background: 'var(--primary-faint)' }}>
-              <div className="text-xs"><p className="font-semibold">{preview.length} questions available in this selection</p><p className="text-[0.65rem] faint mt-0.5">{quizDifficulty === 'standard' && quizCount >= 5 ? 'Eligible for the monthly leaderboard (80%+ and unique quiz rules apply).' : 'Personal practice only — it will update mastery but not competitive rankings.'}</p></div>
+              <div className="text-xs"><p className="font-semibold">{preview.length} questions available in this selection</p><p className="text-[0.65rem] faint mt-0.5">{!features.leaderboard.on ? 'Updates your mastery and tomorrow’s study plan.' : quizDifficulty === 'standard' && quizCount >= 5 ? 'Eligible for the monthly leaderboard (80%+ and unique quiz rules apply).' : 'Personal practice only — it will update mastery but not competitive rankings.'}</p></div>
               <Button onClick={startQuiz} disabled={!quizTopics.length || !preview.length}>Review & start <ArrowRight size={14} /></Button>
             </div>
           </Card>
@@ -411,15 +448,23 @@ export function LearningPage() {
           <Card className="card-pad">
             <SectionHeader title="Turn material into study activities" description="Paste your own notes or source text. The offline generator extracts key ideas, drafts flashcards and builds a quiz." icon={<Wand2 size={16} />} />
             <div className="mt-4 grid gap-3">
-              <Field label="Set title"><Input value={genTitle} onChange={(e) => setGenTitle(e.target.value)} /></Field>
               <Field label="Subject">
                 <Select value={genSubject} onChange={(e) => setGenSubject(e.target.value)}>
                   {activeStudent.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
               </Field>
+              <SyllabusPhoto useLabel="Use this text as study material" hint="Add a photo of your syllabus or notes to make questions from it." onUse={(text) => { setGenText(genText.trim() ? `${genText.trim()}\n\n${text}` : text); if (genTitle === 'My generated study set') setGenTitle('Syllabus practice') }} />
               <Field label="Study material" hint="At least 40 characters. Nothing is saved until you review and confirm.">
-                <Textarea rows={13} value={genText} onChange={(e) => setGenText(e.target.value)} placeholder="Paste a paragraph from your notes, a textbook summary you wrote, or a set of key facts…" />
+                <Textarea rows={10} value={genText} onChange={(e) => setGenText(e.target.value)} placeholder="Paste a paragraph from your notes, a textbook summary you wrote, or a set of key facts…" />
               </Field>
+              <MoreOptions label="More options" summary={`${genCards} flashcards · ${genQuestions} questions · ${genSummary}-sentence summary`}>
+                <div className="grid gap-4">
+                  <Field label="Set title"><Input value={genTitle} onChange={(e) => setGenTitle(e.target.value)} /></Field>
+                  <Slider label="Flashcards (at most)" value={genCards} min={2} max={10} step={1} onChange={setGenCards} />
+                  <Slider label="Quiz questions (at most)" value={genQuestions} min={2} max={8} step={1} onChange={setGenQuestions} />
+                  <Slider label="Summary length" value={genSummary} min={2} max={8} step={1} onChange={setGenSummary} format={(v) => `${v} sentences`} />
+                </div>
+              </MoreOptions>
               <div className="flex gap-2">
                 <Button onClick={generate} disabled={genText.trim().length < 40}><Sparkles size={14} /> Generate draft</Button>
                 <Button variant="ghost" onClick={() => { setGenText(''); setGenerated(null) }}>Clear</Button>
@@ -546,7 +591,7 @@ export function LearningPage() {
       <Modal open={Boolean(currentCard)} onClose={() => setReviewId(null)} title="Flashcard review" description="Rate honestly — the next interval adapts to your recalled confidence." size="sm">
         {currentCard ? (
           <div>
-            <button onClick={() => setFlipped((v) => !v)} className="min-h-[180px] w-full rounded-2xl border p-6 text-center" style={{ borderColor: 'var(--border)', background: flipped ? 'var(--primary-faint)' : 'var(--surface)' }}>
+            <button onClick={() => { emitSound('flip'); setFlipped((v) => !v) }} className="min-h-[180px] w-full rounded-2xl border p-6 text-center" style={{ borderColor: 'var(--border)', background: flipped ? 'var(--primary-faint)' : 'var(--surface)' }}>
               <p className="mb-3 text-[0.6rem] font-bold uppercase tracking-wider faint">{flipped ? 'Answer' : 'Question'} · tap to flip</p>
               <p className="text-base font-medium leading-relaxed">{flipped ? currentCard.back : currentCard.front}</p>
             </button>
@@ -557,7 +602,7 @@ export function LearningPage() {
                   { q: 'hard' as const, label: 'Hard', color: 'var(--secondary)' },
                   { q: 'good' as const, label: 'Good', color: 'var(--primary)' },
                   { q: 'easy' as const, label: 'Easy', color: '#2f9e6e' },
-                ].map((b) => <button key={b.q} onClick={() => { reviewFlashcard(currentCard.id, b.q); setReviewId(null); setFlipped(false) }} className="rounded-lg border py-2 text-[0.7rem] font-semibold" style={{ borderColor: b.color, color: b.color }}>{b.label}</button>)}
+                ].map((b) => <button key={b.q} onClick={() => { emitSound(b.q === 'again' ? 'wrong' : 'correct'); reviewFlashcard(currentCard.id, b.q); setReviewId(null); setFlipped(false) }} className="rounded-lg border py-2 text-[0.7rem] font-semibold" style={{ borderColor: b.color, color: b.color }}>{b.label}</button>)}
               </div>
             ) : null}
             <p className="mt-3 text-[0.63rem] faint">{currentCard.reviews} previous reviews · current interval {currentCard.interval} days</p>

@@ -82,7 +82,7 @@ Also:
 - Display/body font (Fraunces, DM Sans, Outfit, Georgia, system) — Google fonts load with
   system fallbacks.
 - Font size, corner radius, icon style, shadow style, card transparency, backdrop blur.
-- Animation intensity (including off), reduced motion, high contrast, layout spacing
+- Animation intensity (including off), reduced motion, high contrast, layout spacing (also scales the page slide-in, button tap bounce and hover lift)
   (compact/comfortable/airy), gradient wash on/off.
 
 ### Custom themes
@@ -135,7 +135,7 @@ The honesty notice explains exactly what the offline and live engines can do.
 
 ## Notifications
 
-See [NOTIFICATIONS.md](NOTIFICATIONS.md). Master switch, DND, sound volume, quiet hours,
+See [NOTIFICATIONS.md](NOTIFICATIONS.md). Master switch, DND, sound volume, sound effects, quiet hours,
 desktop permission, category toggles and multiple default offsets for each category.
 
 ## Pop quizzes
@@ -166,6 +166,8 @@ Summary controls plus a link to the dedicated **Pop Quiz Settings** page:
 
 - Enable/disable XP and badges, celebration animations and challenges.
 - Turning gamification off hides optional game elements while preserving academic data.
+- **Rewards and focus:** separate switches for the Reward Shop, Leaderboard and XP & levels. They start **off for grade 8 and above** (on for younger students) and the student can switch them on. A switched-off feature leaves the sidebar, its page redirects home and its counters (coins, level card, +XP) are hidden; coins, XP and results are kept.
+- **Parent focus controls** (parent → Children → Focus controls): a linked parent can block any of the three for a child. A block wins over the child's switch, which then shows "Turned off by your parent".
 
 ## Data management
 

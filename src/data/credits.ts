@@ -10,7 +10,10 @@ export interface TeamCredit {
   contribution: string
 }
 
-export const TEAM: TeamCredit[] = []
+export const TEAM: TeamCredit[] = [
+  { name: 'Aazan · Grade 7B', contribution: 'AI study planner and “Why this?” reasons; mastery, quizzes and Hard Mode; My Subjects, sign-in and the Start here card.' },
+  { name: 'Ayyat · Grade 7B', contribution: 'My Work tasks and reminders; notes, flashcards, My Progress and grades; teacher and parent views, Focus Mode and rewards.' },
+]
 
 export interface AIToolCredit {
   tool: string
@@ -52,6 +55,7 @@ export const LIBRARIES: LibraryCredit[] = [
   { name: 'Tailwind CSS', licence: 'MIT', usedFor: 'Styling on top of CSS variables' },
   { name: 'Lucide React', licence: 'ISC', usedFor: 'Icons' },
   { name: 'Recharts', licence: 'MIT', usedFor: 'Progress, mastery, grade and class charts' },
+  { name: 'Tesseract.js', licence: 'Apache-2.0', usedFor: 'Reading text from syllabus photos in the browser (quiz maker and Generate)' },
   { name: 'React Router', licence: 'MIT', usedFor: 'Page navigation' },
   { name: 'Vitest', licence: 'MIT', usedFor: 'Automated algorithm tests' },
   { name: 'clsx', licence: 'MIT', usedFor: 'Conditional class names' },
@@ -63,7 +67,7 @@ export const LIBRARIES: LibraryCredit[] = [
 export const ASSETS: { title: string; detail: string }[] = [
   { title: 'Fonts', detail: 'Fraunces, DM Sans and Outfit from Google Fonts (SIL Open Font License), with system fallbacks.' },
   { title: 'Avatars & art', detail: 'Native emoji and characters drawn in code. No stock photos or copyrighted illustrations.' },
-  { title: 'Sounds', detail: 'Focus sounds and chimes are generated in the browser with the Web Audio API. No audio files.' },
+  { title: 'Sounds', detail: 'Focus sounds, chimes and sound effects are generated in the browser with the Web Audio API. No audio files.' },
   { title: 'Study content', detail: 'Question templates, facts and explanations were written for this project and reviewed by the team.' },
   { title: 'Sample data', detail: 'Every student, teacher, parent, class and mark is fictional demonstration data.' },
 ]

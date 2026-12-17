@@ -9,6 +9,8 @@ import { StudentDashboard } from './pages/student/Dashboard'
 import { TeacherDashboard } from './pages/teacher/Dashboard'
 import { ParentDashboard } from './pages/parent/Dashboard'
 import { PopQuizHost, ToastHost, CelebrationHost } from './components/overlays'
+import { SoundEffects } from './components/SoundEffects'
+import type { FeatureKey } from './lib/features'
 import { resolvePack } from './data/themes'
 import { gradeToStage, withAlpha } from './lib/utils'
 import { Card } from './components/ui'
@@ -150,12 +152,12 @@ function PageSkeleton() {
 }
 
 function RoleHome() {
-  const { activeProfile } = useApp()
+  const { activeProfile, features } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const defaultPage = activeProfile.preferences.dashboard.defaultPage
   const allowed = activeProfile.role === 'student'
-    ? ['/', '/subjects', '/work', '/learn', '/assistant', '/progress', '/focus', '/leaderboard']
+    ? ['/', '/subjects', '/work', '/learn', '/assistant', '/progress', '/focus', ...(features.leaderboard.on ? ['/leaderboard'] : [])]
     : activeProfile.role === 'teacher' ? ['/', '/classroom', '/assignments', '/analytics'] : ['/', '/children', '/reports']
   useEffect(() => {
     if (defaultPage && defaultPage !== '/' && allowed.includes(defaultPage) && location.pathname === '/') navigate(defaultPage, { replace: true })
@@ -164,6 +166,12 @@ function RoleHome() {
   if (activeProfile.role === 'teacher') return <TeacherDashboard />
   if (activeProfile.role === 'parent') return <ParentDashboard />
   return <StudentDashboard />
+}
+
+/** A page for a feature (shop, leaderboard) that is switched off redirects home. */
+function FeatureOn({ feature, children }: { feature: FeatureKey; children: ReactNode }) {
+  const { features } = useApp()
+  return features[feature].on ? <>{children}</> : <Navigate to="/" replace />
 }
 
 function StudentOnly({ children }: { children: ReactNode }) {
@@ -205,8 +213,8 @@ function AuthenticatedApp() {
           <Route path="/progress" element={<StudentOnly><ProgressPage /></StudentOnly>} />
           <Route path="/focus" element={<StudentOnly><FocusPage /></StudentOnly>} />
           <Route path="/community" element={<StudentOnly><CommunityPage /></StudentOnly>} />
-          <Route path="/shop" element={<StudentOnly><ShopPage /></StudentOnly>} />
-          <Route path="/leaderboard" element={<StudentOnly><LeaderboardPage /></StudentOnly>} />
+          <Route path="/shop" element={<StudentOnly><FeatureOn feature="shop"><ShopPage /></FeatureOn></StudentOnly>} />
+          <Route path="/leaderboard" element={<StudentOnly><FeatureOn feature="leaderboard"><LeaderboardPage /></FeatureOn></StudentOnly>} />
           <Route path="/achievements" element={<StudentOnly><AchievementsPage /></StudentOnly>} />
           <Route path="/pop-quiz-settings" element={<StudentOnly><PopQuizSettingsPage /></StudentOnly>} />
           <Route path="/quiz" element={<StudentOnly><QuizPage /></StudentOnly>} />
@@ -230,6 +238,7 @@ function Root() {
   return (
     <>
       <ThemeSync />
+      <SoundEffects />
       <ScrollTop />
       <AuthenticatedApp />
       <ToastHost />

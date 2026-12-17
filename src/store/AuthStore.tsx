@@ -23,6 +23,7 @@ import {
   type SignInResult,
 } from '../lib/auth'
 import { normaliseEmail, validateEmail } from '../lib/emailApi'
+import { emitSound } from '../lib/sfx'
 
 export interface PublicAccount {
   profileId: string
@@ -118,7 +119,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, reason: 'unknown', message: 'This account’s study data is no longer on this device.' }
       }
       startSession(result.account)
+      emitSound('signIn')
       toast(`Signed in as ${result.account.username}.`, 'success')
+    } else {
+      emitSound('error')
     }
     return result
   }, [accounts, persistAccounts, startSession, state.profiles])

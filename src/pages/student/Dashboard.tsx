@@ -40,7 +40,7 @@ import { WidgetGrid } from '../../components/WidgetGrid'
 import { ExamCountdown, MasteryBar, MiniCalendar, SectionLink, StreakStars, TaskRow } from '../../components/study'
 
 export function StudentDashboard() {
-  const { activeProfile, activeStudent, activeMastery, state, updatePrefs, toggleTask, resetCategory } = useApp()
+  const { activeProfile, activeStudent, activeMastery, state, updatePrefs, toggleTask, resetCategory, features } = useApp()
   const navigate = useNavigate()
   const prefs = activeProfile.preferences
   const stage = gradeToStage(activeProfile.gradeLevel)
@@ -102,7 +102,7 @@ export function StudentDashboard() {
       case 'hero':
         return <HeroWidget />
       case 'stars':
-        return <StarsWidget />
+        return features.xp.on ? <StarsWidget /> : null
       case 'stats':
         return (
           <Card className="card-pad">
@@ -129,7 +129,7 @@ export function StudentDashboard() {
       case 'calendar':
         return <CalendarWidget />
       case 'leaderboard':
-        return <LeaderboardWidget />
+        return features.leaderboard.on ? <LeaderboardWidget /> : null
       case 'achievements':
         return <AchievementsWidget />
       case 'quick':
@@ -148,7 +148,7 @@ export function StudentDashboard() {
         </div>
       ) : null}
 
-      {showStartHere(activeStudent, prefs.dashboard.startHereDismissed) ? <StartHereCard /> : null}
+      {showStartHere(activeStudent, prefs.dashboard.startHereDismissed, activeProfile.mode === 'onboarded') ? startHereCard() : null}
 
       <WidgetGrid
         widgets={prefs.dashboard.widgets}
@@ -245,7 +245,7 @@ export function StudentDashboard() {
             <div className="order-1 md:order-2 flex items-center gap-2.5">
               <Avatar avatar={activeProfile.avatar} size={junior ? 66 : 56} ring />
               <div>
-                <div className="flex items-center gap-1.5 text-[0.68rem] faint"><Zap size={11} style={{ color: 'var(--secondary)' }} /> Level {level.level}</div>
+                {features.xp.on ? <div className="flex items-center gap-1.5 text-[0.68rem] faint"><Zap size={11} style={{ color: 'var(--secondary)' }} /> Level {level.level}</div> : null}
                 <div className="mt-1 flex items-center gap-1.5"><StreakStars streak={Math.min(streak, 7)} size={junior ? 15 : 12} /><span className="text-[0.68rem] font-semibold">{streak}d</span></div>
               </div>
             </div>
@@ -286,36 +286,46 @@ export function StudentDashboard() {
     )
   }
 
-  function StartHereCard() {
+  function startHereCard() {
     const steps = startHereSteps(activeStudent)
     const doneCount = steps.filter((step) => step.done).length
     const links: Record<string, string> = { subjects: '/subjects', work: '/work?new=homework', quiz: activeStudent.subjects.length ? quizLink() : '/learn' }
     const nextId = steps.find((step) => !step.done)?.id
+    const allDone = doneCount === steps.length
     return (
-      <Card className="card-pad" style={{ borderColor: 'color-mix(in srgb, var(--primary) 35%, var(--border))' }}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="eyebrow">Start here · {doneCount} of {steps.length} done</p>
-            <h2 className="mt-1 text-lg font-semibold">{stage === 'junior' ? 'Three small steps to get going' : 'Set up your study space in three steps'}</h2>
-            <p className="mt-0.5 text-xs faint">After these, StudyPilot plans your day from your own work and answers.</p>
+      <Card className="card-pad start-here" role="region" aria-label="Start here">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="icon-badge flex-shrink-0" style={{ width: 44, height: 44, background: 'var(--primary)', color: 'var(--primary-contrast)' }}>
+              {allDone ? <CheckCircle2 size={22} /> : <Sparkles size={22} className="animate-float" />}
+            </span>
+            <div>
+              <p className="eyebrow" style={{ color: 'var(--primary)' }}>{allDone ? 'Start here · all done' : `Start here · step ${doneCount + 1} of ${steps.length}`}</p>
+              <h2 className="mt-1 text-xl font-bold leading-tight md:text-2xl">{allDone ? 'You’re all set' : stage === 'junior' ? 'Three small steps to get going' : 'Set up your study space in three steps'}</h2>
+              <p className="mt-1 text-xs muted">{allDone ? 'Today’s study plan below now comes from your own work and answers. Tap “Why this?” on any block to see the reasons.' : 'Not sure where to start? After these, StudyPilot plans your day from your own work and answers, and shows why.'}</p>
+            </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => updatePrefs('dashboard', { startHereDismissed: true })}>Hide</Button>
+          <Button size="sm" variant={allDone ? 'primary' : 'ghost'} onClick={() => updatePrefs('dashboard', { startHereDismissed: true })}>{allDone ? 'Done, hide this' : 'Hide'}</Button>
         </div>
-        <Progress value={(doneCount / steps.length) * 100} className="mt-3" />
-        <ol className="mt-3 grid gap-2 sm:grid-cols-3">
-          {steps.map((step, i) => (
-            <li key={step.id}>
-              <Link to={links[step.id]} className={cx('flex h-full items-start gap-2.5 rounded-lg border p-3 transition-colors hover:border-[color:var(--primary)]', step.done && 'opacity-60')} style={{ borderColor: step.id === nextId ? 'var(--primary)' : 'var(--border)', background: step.id === nextId ? 'var(--primary-faint)' : undefined }}>
-                <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold" style={{ background: step.done ? 'var(--primary)' : 'var(--surface-2, var(--border))', color: step.done ? 'var(--primary-contrast)' : 'var(--text)' }}>
-                  {step.done ? <CheckCircle2 size={14} /> : i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className={cx('block text-xs font-semibold', step.done && 'line-through')}>{step.title}</span>
-                  <span className="mt-0.5 block text-[0.66rem] faint leading-snug">{step.done ? 'Done' : step.detail}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
+        <Progress value={(doneCount / steps.length) * 100} className="mt-4" />
+        <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
+          {steps.map((step, i) => {
+            const isNext = step.id === nextId
+            return (
+              <li key={step.id}>
+                <Link to={links[step.id]} className={cx('flex h-full items-start gap-2.5 rounded-xl border p-3.5 transition-transform hover:-translate-y-0.5', step.done && 'opacity-60', isNext && 'start-here-next')} style={{ borderColor: isNext ? 'var(--primary)' : 'var(--border)', borderWidth: isNext ? 2 : 1, background: isNext ? 'var(--primary-faint)' : undefined }}>
+                  <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold" style={{ background: step.done || isNext ? 'var(--primary)' : 'var(--border)', color: step.done || isNext ? 'var(--primary-contrast)' : 'var(--text)' }}>
+                    {step.done ? <CheckCircle2 size={15} /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cx('block text-sm font-semibold', step.done && 'line-through')}>{step.title}</span>
+                    <span className="mt-0.5 block text-[0.68rem] faint leading-snug">{step.done ? 'Done' : step.detail}</span>
+                    {isNext ? <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--primary)' }}>Start now <ArrowRight size={12} /></span> : null}
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
         </ol>
       </Card>
     )
@@ -572,8 +582,8 @@ export function StudentDashboard() {
     const recent = [...activeStudent.achievements].sort((a, b) => new Date(b.unlockedAt).getTime() - new Date(a.unlockedAt).getTime()).slice(0, 3)
     return (
       <Card className="card-pad">
-        <SectionHeader title="Achievements" description={`Level ${level.level} · ${activeStudent.xp.toLocaleString()} XP earned`} action={<SectionLink to="/achievements">All badges</SectionLink>} icon={<Trophy size={16} />} />
-        <div className="mt-3 flex items-center gap-3">
+        <SectionHeader title="Achievements" description={features.xp.on ? `Level ${level.level} · ${activeStudent.xp.toLocaleString()} XP earned` : `${activeStudent.achievements.length} badges earned`} action={<SectionLink to="/achievements">All badges</SectionLink>} icon={<Trophy size={16} />} />
+        {features.xp.on ? <div className="mt-3 flex items-center gap-3">
           <Ring value={level.progress * 100} size={56} stroke={5}>
             <span className="text-xs font-bold">{level.level}</span>
           </Ring>
@@ -581,7 +591,7 @@ export function StudentDashboard() {
             <div className="flex justify-between text-[0.65rem]"><span className="font-semibold">Next level</span><span className="faint">{level.current}/{level.needed} XP</span></div>
             <Progress value={level.progress * 100} className="mt-1.5" />
           </div>
-        </div>
+        </div> : null}
         <div className="mt-3 flex flex-wrap gap-2">
           {recent.map((record) => {
             const def = achievementById(record.id)

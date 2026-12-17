@@ -19,7 +19,10 @@ export function startHereSteps(student: StudentData): StartStep[] {
   ]
 }
 
-/** Show the card until every step is done, unless the student hid it. */
-export function showStartHere(student: StudentData, dismissed: boolean | undefined): boolean {
-  return !dismissed && startHereSteps(student).some((step) => !step.done)
+/**
+ * Show the card unless the student hid it. Accounts made by signing up keep it (with an
+ * "all set" message) until they hide it; demo accounts only see it while a step is missing.
+ */
+export function showStartHere(student: StudentData, dismissed: boolean | undefined, signedUp = false): boolean {
+  return !dismissed && (signedUp || startHereSteps(student).some((step) => !step.done))
 }

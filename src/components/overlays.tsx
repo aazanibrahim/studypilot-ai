@@ -5,6 +5,7 @@ import { useApp, type ToastMessage, toast } from '../store/AppStore'
 import { Button } from './ui'
 import { notificationSound, withinQuietHours } from '../lib/reminders'
 import { weakTopics } from '../lib/mastery'
+import { emitSound } from '../lib/sfx'
 import { cx, dateKey, withinHours } from '../lib/utils'
 
 /* ------------------------------------------------------------------ */
@@ -20,9 +21,10 @@ export function ToastHost() {
       setToasts((prev) => [...prev.slice(-3), detail])
       if (detail.kind === 'achievement' && activeProfile.preferences.gamification.animations) {
         window.dispatchEvent(new CustomEvent('sp:celebrate'))
-        if (activeProfile.preferences.notifications.sound) notificationSound(activeProfile.preferences.notifications.volume)
       }
-      window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== detail.id)), detail.kind === 'achievement' ? 6500 : 4200)
+      // Every message has a sound; badges get theirs from the badge watcher in AppShell.
+      if (detail.kind !== 'achievement') emitSound(detail.kind)
+      window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== detail.id)), detail.kind === 'achievement' || detail.action ? 6500 : 4200)
     }
     window.addEventListener('sp:toast', handler)
     return () => window.removeEventListener('sp:toast', handler)
@@ -37,7 +39,18 @@ export function ToastHost() {
           <div key={t.id} className="overflow-hidden rounded-[calc(var(--radius)*0.7)] border p-3 shadow-2xl animate-pop-in" style={{ background: 'var(--surface-raised)', borderColor: `color-mix(in srgb, ${color} 30%, var(--border))` }} role="status">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 flex-shrink-0" style={{ color }}><Icon size={16} /></span>
-              <p className="flex-1 text-xs leading-relaxed">{t.message}</p>
+              <div className="flex-1">
+                <p className="text-xs leading-relaxed">{t.message}</p>
+                {t.action ? (
+                  <button
+                    type="button"
+                    onClick={() => { window.location.hash = `#${t.action!.to}`; setToasts((prev) => prev.filter((x) => x.id !== t.id)) }}
+                    className="btn btn-primary btn-sm mt-2"
+                  >
+                    {t.action.label}
+                  </button>
+                ) : null}
+              </div>
               <button onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))} aria-label="Dismiss notification" className="faint hover:text-[color:var(--text)]"><X size={13} /></button>
             </div>
           </div>

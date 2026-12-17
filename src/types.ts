@@ -134,6 +134,10 @@ export interface CategoryRule {
 export interface NotificationPrefs {
   enabled: boolean
   sound: boolean
+  /** Short sound effects for answers, finished tasks, quizzes, focus sessions, badges and purchases. */
+  effects: boolean
+  /** A soft tick on every button press (needs effects on). */
+  clicks: boolean
   volume: number
   quietHours: { enabled: boolean; start: string; end: string }
   dnd: boolean
@@ -176,6 +180,12 @@ export interface GamificationPrefs {
   enabled: boolean
   animations: boolean
   challenges: boolean
+  /** Reward Shop shown (grade 8+ starts off). See lib/features.ts. */
+  shop: boolean
+  /** Monthly Leaderboard page shown (grade 8+ starts off). */
+  leaderboard: boolean
+  /** XP and levels shown (grade 8+ starts off). */
+  xp: boolean
 }
 
 export interface Profile {
@@ -264,6 +274,8 @@ export interface Task {
   estMinutes: number
   priority: 1 | 2 | 3
   recurrence: 'none' | 'daily' | 'weekly'
+  /** For the next occurrence of a repeating task: the id of the task it repeats. */
+  repeatOf?: string
   completed: boolean
   completedAt?: string
   createdAt: string
@@ -520,6 +532,8 @@ export interface AppState {
   firedReminders: string[]
   lastLeaderboardMonth: string
   settingsVersion: number
+  /** Parent blocks per child profile id: { shop: false } hides the shop for that child. */
+  parentControls: Record<string, Partial<Record<'shop' | 'leaderboard' | 'xp', boolean>>>
 }
 
 export interface QuizConfig {

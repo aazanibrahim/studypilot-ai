@@ -23,6 +23,7 @@ import { getTopicsForSubject } from './questions'
 import { addDays, dateKey, gradeToStage, monthKey, uid } from '../lib/utils'
 import { AVATARS } from './avatars'
 import { defaultCharacter, defaultShop } from './shop'
+import { defaultFeatureAccess } from '../lib/features'
 
 export { AVATARS } from './avatars'
 
@@ -520,7 +521,7 @@ function studentProfile(id: string, name: string, avatar: string, grade: number 
         hideStreak: false,
         hideAchievements: false,
       },
-      gamification: { enabled: true, animations: true, challenges: true },
+      gamification: { enabled: true, animations: true, challenges: true, ...defaultFeatureAccess(grade, 'student') },
     },
   }
 }
@@ -593,6 +594,8 @@ export function defaultNotifications(grade?: number) {
   const base = {
     enabled: true,
     sound: true,
+    effects: true,
+    clicks: true,
     volume: 0.6,
     quietHours: { enabled: true, start: '21:30', end: '07:00' },
     dnd: false,
@@ -849,6 +852,7 @@ function baseState(): AppState {
     firedReminders: [],
     lastLeaderboardMonth: monthKey(),
     settingsVersion: 1,
+    parentControls: {},
   }
 }
 
