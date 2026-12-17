@@ -1,0 +1,119 @@
+1
+00:00:00,171 --> 00:00:05,874
+StudyPilot AI: your smart study space, for every grade. By Aazan and Ayyat, 7B.
+
+2
+00:00:06,074 --> 00:00:09,296
+Part 1: the student. Maya plans, learns and tracks her progress.
+
+3
+00:00:09,496 --> 00:00:18,781
+Maya is a fictional Grade 8 demo student. She signs in with her username and PIN.
+
+4
+00:00:18,981 --> 00:00:22,857
+Her dashboard builds today’s study plan from her deadlines, weakest topics and free time.
+
+5
+00:00:23,057 --> 00:00:30,188
+“Why this?” shows the exact points behind each choice. No black box.
+
+6
+00:00:30,388 --> 00:00:36,638
+She opens My Work. Adding a task only asks for the basics.
+
+7
+00:00:36,838 --> 00:00:42,795
+Times, reminders and pictures wait under More options.
+
+8
+00:00:42,995 --> 00:00:45,619
+Then she ticks off her algebra homework.
+
+9
+00:00:45,819 --> 00:00:51,447
+No XP just for ticking boxes. Instead, StudyPilot suggests a quick quiz to lock it in.
+
+10
+00:00:51,647 --> 00:00:54,138
+The quiz maker picks her weakest topic first: Algebra at 60%.
+
+11
+00:00:54,338 --> 00:01:02,573
+She could also add a syllabus photo to pick topics from it.
+
+12
+00:01:02,773 --> 00:01:11,275
+Questions are generated fresh each time, with a timer, so she can’t just memorise them.
+
+13
+00:01:11,475 --> 00:01:19,947
+Every answer is checked straight away and comes with an explanation.
+
+14
+00:01:20,147 --> 00:01:44,674
+She finishes the rest of the quiz…
+
+15
+00:01:44,874 --> 00:01:48,879
+Results: accuracy, a new badge and a review of every answer.
+
+16
+00:01:49,079 --> 00:01:56,111
+Every answer updates My Progress, her topic mastery and tomorrow’s plan.
+
+17
+00:01:56,311 --> 00:02:05,540
+Grade 8 and up start with the shop, leaderboard and XP off, so the focus stays on studying.
+
+18
+00:02:05,740 --> 00:02:09,224
+She can switch them on herself, and they come back to the sidebar.
+
+19
+00:02:09,425 --> 00:02:12,642
+Part 2: the teacher. Mr Rivera sees his class and sets work.
+
+20
+00:02:12,842 --> 00:02:22,143
+Teachers sign in to their own account with a PIN.
+
+21
+00:02:22,343 --> 00:02:25,553
+The teacher overview shows active work and the class-wide weak spot.
+
+22
+00:02:25,753 --> 00:02:31,587
+Classrooms sorts topics weakest first, from the students’ real quiz evidence.
+
+23
+00:02:31,787 --> 00:02:38,539
+In Assignments, one click turns the weakest topic into targeted revision.
+
+24
+00:02:38,739 --> 00:02:42,757
+Publishing puts the task straight into each linked student’s My Work.
+
+25
+00:02:42,961 --> 00:02:46,182
+Part 3: the parent. Jordan follows Maya’s learning.
+
+26
+00:02:46,382 --> 00:02:59,671
+Parents get a read-only view of their child’s learning.
+
+27
+00:02:59,871 --> 00:03:06,555
+The teacher’s new revision task already shows in Maya’s workload.
+
+28
+00:03:06,755 --> 00:03:11,454
+Focus controls let a parent block the shop, leaderboard or XP for their child.
+
+29
+00:03:11,654 --> 00:03:14,457
+Blocked features leave the child’s sidebar. Nothing is deleted.
+
+30
+00:03:14,659 --> 00:03:18,270
+Thanks for watching. Plan, learn and track, with AI that explains itself. All data shown is fictional.
