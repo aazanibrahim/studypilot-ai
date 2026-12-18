@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+// `vite build --mode pages` builds for GitHub Pages, served at /studypilot-ai/.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'pages' ? '/studypilot-ai/' : '/',
   plugins: [react()],
   server: {
     port: 5173,
@@ -17,4 +19,4 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 900,
   },
-})
+}))

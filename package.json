@@ -8,6 +8,7 @@
     "dev": "vite",
     "dev:live": "node --env-file-if-exists=.env.local scripts/dev-live.mjs",
     "build": "tsc -b && vite build",
+    "build:pages": "tsc -b && vite build --mode pages",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

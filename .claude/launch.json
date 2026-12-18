@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "studypilot-pages-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "preview", "--mode", "pages", "--host", "127.0.0.1", "--port", "5181", "--strictPort"],
+      "port": 5181
     }
   ]
 }
