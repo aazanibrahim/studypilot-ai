@@ -60,6 +60,7 @@ export const LIBRARIES: LibraryCredit[] = [
   { name: 'Vitest', licence: 'MIT', usedFor: 'Automated algorithm tests' },
   { name: 'clsx', licence: 'MIT', usedFor: 'Conditional class names' },
   { name: 'Google Identity Services', licence: 'Google APIs Terms', usedFor: 'Optional “Sign in with Google”' },
+  { name: 'Supabase (supabase-js)', licence: 'MIT / Supabase Terms', usedFor: 'Optional live shared data: database, sign-in and realtime sync' },
   { name: 'Resend (email API)', licence: 'Resend Terms', usedFor: 'Optional email sign-in codes (server only)' },
   { name: 'Ollama + Llama 3.2 1B', licence: 'MIT / Llama 3.2 Community', usedFor: 'Optional local live AI' },
 ]

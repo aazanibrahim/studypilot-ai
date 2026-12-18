@@ -34,6 +34,8 @@ import { getTopicsForSubject } from '../data/questions'
 import { removeProfile } from '../lib/profiles'
 import { toggleTaskInList } from '../lib/tasks'
 import { playEffectFor, type SoundEffect } from '../lib/sfx'
+import { useCloudSync, type CloudStatus } from './useCloudSync'
+import type { CloudDocs } from '../lib/cloudDocs'
 import { canControlChild, defaultFeatureAccess, featuresFor, setControl, type FeatureKey, type FeatureStatus } from '../lib/features'
 
 export interface ToastMessage {
@@ -140,6 +142,10 @@ interface StoreContextValue {
   restartOnboarding: () => void
   getActiveQuizMonth: () => { days: number; hours: number; minutes: number }
   allProfiles: Profile[]
+  /** Live shared data through Supabase: off, signed out, connecting, live or error. */
+  cloudStatus: CloudStatus
+  /** Lays a full cloud download over local data (cloud sign-in on a new device). */
+  applyCloudDocs: (docs: CloudDocs) => void
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null)
@@ -176,6 +182,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  const { cloudStatus, applyCloudDocs } = useCloudSync(state, setState)
 
   useEffect(() => {
     const beforeUnload = () => saveStateNow(stateRef.current)
@@ -1249,6 +1257,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     restartOnboarding,
     getActiveQuizMonth,
     allProfiles: state.profiles,
+    cloudStatus,
+    applyCloudDocs,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

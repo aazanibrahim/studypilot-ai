@@ -206,13 +206,17 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
 - **Google sign-in:** optional and off until `VITE_GOOGLE_CLIENT_ID` is set. It is for linking an
   existing account, not creating one. Without a server the Google token's signature is not
   verified, so it is as trustworthy as the device-local PIN, no more.
-- **Sign-in:** accounts and PINs exist only in this browser. There is no server, PIN reset
-  or cross-device login. A 4–32 character PIN stops casual access on a shared device; it is not strong
+- **Sign-in:** without cloud sync, accounts and PINs exist only in this browser, with no PIN reset
+  or cross-device login. With the optional Supabase cloud (see [SUPABASE.md](SUPABASE.md)) the
+  same username + PIN also work on other devices. A 4–32 character PIN stops casual access on a shared device; it is not strong
   security.
-- **Multiplayer:** this is a single-browser demonstration. There is no real cross-device
-  multiplayer accounts system. The leaderboard and community use stored fictional profiles.
-- **Storage:** data lives in browser `localStorage`. Export regularly. Clearing browser data
-  deletes it.
+- **Multiplayer / sync:** off by default (single browser). With the optional Supabase cloud
+  ([SUPABASE.md](SUPABASE.md)) one fictional demo school is shared live across devices: teacher
+  assignments, parent controls and study data sync within seconds. The last change to a document
+  wins, and every signed-in user of the space can see its demo data. The community and leaderboard
+  still use stored fictional profiles.
+- **Storage:** a copy always lives in browser `localStorage`. Export regularly. Without cloud sync,
+  clearing browser data deletes it.
 - **Attachments:** reference screenshots are resized/compressed and stored locally as data URLs
   (up to 3 per task). They are references only — the app does not OCR them or send them to AI.
   Background images are local data URLs; no copyrighted image assets are bundled.
@@ -229,6 +233,7 @@ roles (Jordan sees Maya and Leo; Daniel’s published work appears in linked stu
 - [NOTIFICATIONS.md](NOTIFICATIONS.md) — reminder scheduling and its limits.
 - [LEADERBOARD.md](LEADERBOARD.md) — ranking maths, monthly reset and anti-cheat rules.
 - [TESTING.md](TESTING.md) — automated tests and a complete manual QA checklist.
+- [SUPABASE.md](SUPABASE.md) — optional live shared data: setup and limits.
 - [CREDITS.md](CREDITS.md) — libraries, assets and AI assistance.
 - [PRESENTATION.md](PRESENTATION.md) — a three-minute demonstration script.
 - [JUDGES-QA.md](JUDGES-QA.md) — beginner-friendly answers to likely judge questions.

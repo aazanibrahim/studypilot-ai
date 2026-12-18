@@ -28,6 +28,7 @@ leaderboard, teacher publishing, parent reports, import/export and tests all fun
 | Ollama | MIT | Optional local runtime for live AI |
 | Llama 3.2 1B | Meta Llama 3.2 Community License | Optional small local language model |
 | Google Identity Services | Google APIs Terms of Service | Optional “Sign in with Google” (loaded only when configured) |
+| Supabase (supabase-js) | MIT (client library); Supabase Terms of Service (hosted service) | Optional live shared data: database, sign-in and realtime sync (only when configured) |
 | Resend (email API) | Resend Terms of Service | Optional email sign-in codes, sent from the server only when a key is configured |
 
 These packages are installed via npm; their full licence texts live in their respective

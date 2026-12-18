@@ -40,6 +40,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
+import { CloudBadge } from './CloudStatus'
 import { PIN_MAX_LENGTH } from '../lib/auth'
 import type { Role } from '../types'
 import { AVATARS } from '../data/seed'
@@ -532,6 +533,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Coins size={12} style={{ color: 'var(--secondary)' }} /> {activeStudent.shop?.coins ?? 0}
                 </button>
               )}
+              <CloudBadge />
               {activeProfile.role === 'student' && (
                 <button
                   onClick={() => navigate('/learn?tab=quiz')}

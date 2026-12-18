@@ -170,7 +170,12 @@ nothing is written back to the child.
 - `normaliseState()` protects against missing fields, recomputes mastery, resets stale daily pop
   quiz counters and validates the active profile.
 - Full JSON export/import is available in Settings → Data management.
-- The app does not claim cross-device sync or a database.
+- Optional live shared data (Supabase, off unless `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` are
+  set): `lib/cloudDocs.ts` (pure) splits the shared state into per-profile and per-collection JSON
+  documents; `store/useCloudSync.ts` downloads them on connect (cloud wins), uploads changed documents
+  ~0.7 s after edits and applies other devices' changes live via Supabase Realtime (last change wins);
+  `lib/cloud.ts` holds the client and the username + PIN → Supabase login mapping. Schema and RLS:
+  `supabase/schema.sql`. Details and limits: [SUPABASE.md](SUPABASE.md).
 
 **Why localStorage?** It is simple, available on school devices, requires no server secrets, and
 keeps the hackathon demo reliable offline. The trade-off is device-local data and browser

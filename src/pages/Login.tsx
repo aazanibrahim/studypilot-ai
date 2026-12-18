@@ -4,13 +4,15 @@ import { useApp } from '../store/AppStore'
 import { useAuth } from '../store/AuthStore'
 import { DEMO_ACCOUNTS, DEMO_PIN, PIN_MAX_LENGTH, validatePin, validateUsername } from '../lib/auth'
 import { roleLabel } from '../lib/utils'
+import { cloudConfigured } from '../lib/cloud'
 import { Alert, Avatar, Button, Field, Input } from '../components/ui'
 import { GoogleSignInButton, googleSignInAvailable } from '../components/GoogleSignIn'
 import { EmailCodeForm } from '../components/EmailCodeForm'
 
 export function LoginPage() {
   const { state } = useApp()
-  const { accounts, signIn, startSignUp, register, signInWithGoogle, signInWithEmail } = useAuth()
+  const { accounts, signIn, signInFromCloud, startSignUp, register, signInWithGoogle, signInWithEmail } = useAuth()
+  const [cloudBusy, setCloudBusy] = useState(false)
   const [username, setUsername] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -30,6 +32,21 @@ export function LoginPage() {
       return
     }
     const result = signIn(username, pin)
+    if (!result.ok && result.reason === 'unknown' && cloudConfigured) {
+      // Not on this device yet: the account may exist in the cloud (made on another device).
+      setCloudBusy(true)
+      void signInFromCloud(username, pin)
+        .then((message) => {
+          if (message) {
+            setError(message)
+            setPin('')
+            pinRef.current?.focus()
+          }
+        })
+        .catch(() => setError('Could not reach the cloud. Check your connection and try again.'))
+        .finally(() => setCloudBusy(false))
+      return
+    }
     if (!result.ok) {
       setError(result.message)
       setPin('')
@@ -102,7 +119,7 @@ export function LoginPage() {
                   <input className="input" id="login-pin" ref={pinRef} type="password" value={pin} onChange={(e) => setPin(e.target.value.slice(0, PIN_MAX_LENGTH))} autoComplete="current-password" placeholder="4–32 characters" maxLength={PIN_MAX_LENGTH} />
                 </Field>
                 {error ? <Alert tone="danger">{error}</Alert> : null}
-                <Button type="submit" size="lg" className="w-full"><LogIn size={16} /> Sign in</Button>
+                <Button type="submit" size="lg" className="w-full" disabled={cloudBusy}><LogIn size={16} /> {cloudBusy ? 'Checking the cloud…' : 'Sign in'}</Button>
               </form>
             ) : (
               <div className="mt-4 space-y-3">
@@ -151,7 +168,9 @@ export function LoginPage() {
 
             <p className="mt-6 flex items-start gap-1.5 text-[0.68rem] faint leading-relaxed">
               <ShieldCheck size={12} className="mt-0.5 flex-shrink-0" />
-              Sign-in protects profiles on a shared device. It is not an online account: everything stays in this browser, and PINs are stored only as scrambled hashes. Use a made-up practice PIN.
+              {cloudConfigured
+                ? 'Live shared data is on: your username and PIN also sign you in to this StudyPilot’s cloud (Supabase), so you can use the same account on other devices. No real email is used. Everyone in this demo school can see its fictional data. Use a made-up practice PIN.'
+                : 'Sign-in protects profiles on a shared device. It is not an online account: everything stays in this browser, and PINs are stored only as scrambled hashes. Use a made-up practice PIN.'}
             </p>
           </div>
         </div>

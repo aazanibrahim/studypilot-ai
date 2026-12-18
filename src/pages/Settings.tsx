@@ -10,6 +10,8 @@ import {
 import { useApp } from '../store/AppStore'
 import { GOOGLE_CLIENT_ID, useAuth } from '../store/AuthStore'
 import { PIN_MAX_LENGTH } from '../lib/auth'
+import { cloudStatusText } from '../components/CloudStatus'
+import { CLOUD_SPACE } from '../lib/cloud'
 import { GoogleSignInButton } from '../components/GoogleSignIn'
 import { EmailCodeForm } from '../components/EmailCodeForm'
 import { navFor } from '../components/AppShell'
@@ -91,7 +93,7 @@ export function SettingsPage() {
   const {
     state, activeProfile, activeStudent, updateProfile, updatePrefs, setGradeLevel, applyThemePreset, saveCustomTheme,
     applyCustomTheme, deleteCustomTheme, resetCategory, resetAllSettings, resetDemoData, clearStudyHistory,
-    importState, exportState, restartOnboarding, equipAvatar, features,
+    importState, exportState, restartOnboarding, equipAvatar, features, cloudStatus,
   } = useApp()
   const [query, setQuery] = useState('')
   const [section, setSection] = useState<Section>('appearance')
@@ -1003,7 +1005,10 @@ export function SettingsPage() {
               </Card>
 
               <div className="rounded-xl border p-3 text-[0.68rem] faint leading-relaxed" style={{ borderColor: 'var(--border)' }}>
-                <strong style={{ color: 'var(--text-muted)' }}>Storage honesty:</strong> data is saved in this browser’s localStorage. It is not synced across devices and can be cleared by browser controls. This build is a single-device demonstration — not real cross-device multiplayer. Import/export is the supported way to move data.
+                <strong style={{ color: 'var(--text-muted)' }}>Storage honesty:</strong>{' '}
+                {cloudStatus.mode === 'off'
+                  ? 'data is saved in this browser’s localStorage. It is not synced across devices and can be cleared by browser controls. Import/export is the supported way to move data.'
+                  : <>a copy is always saved in this browser, and live shared data goes through Supabase (space “{CLOUD_SPACE}”). {cloudStatusText(cloudStatus).long} Everyone signed in to this space can see its fictional demo data.</>}
               </div>
             </>
           ) : null}
