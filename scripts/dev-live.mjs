@@ -44,9 +44,12 @@ const server = spawn(
   },
 )
 
+// `npm run dev:lan` passes --lan: Vite then also listens on the home network
+// (other devices on the same Wi-Fi). The AI proxy itself stays on this computer.
+const lan = process.argv.includes('--lan')
 const vite = spawn(
   process.execPath,
-  [join('node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1'],
+  [join('node_modules', 'vite', 'bin', 'vite.js'), '--host', lan ? '0.0.0.0' : '127.0.0.1'],
   { cwd: root, stdio: 'inherit' },
 )
 
