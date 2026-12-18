@@ -11,3 +11,6 @@ coverage/
 Thumbs.db
 
 *.tsbuildinfo
+
+# Submission copies (the video is already in demo-video/)
+submission/*.mp4

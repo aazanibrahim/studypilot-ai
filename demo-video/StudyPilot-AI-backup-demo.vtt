@@ -1,91 +1,103 @@
 WEBVTT
 
-00:00:00.171 --> 00:00:05.874
+00:00:00.160 --> 00:00:03.523
 StudyPilot AI: your smart study space, for every grade. By Aazan and Ayyat, 7B.
 
-00:00:06.074 --> 00:00:09.296
-Part 1: the student. Maya plans, learns and tracks her progress.
+00:00:03.723 --> 00:00:05.493
+Part 1: the student.
 
-00:00:09.496 --> 00:00:18.781
-Maya is a fictional Grade 8 demo student. She signs in with her username and PIN.
+00:00:05.696 --> 00:00:09.846
+Maya, a fictional Grade 8 student, signs in with a PIN.
 
-00:00:18.981 --> 00:00:22.857
-Her dashboard builds today’s study plan from her deadlines, weakest topics and free time.
+00:00:10.046 --> 00:00:11.268
+Today’s plan is built from deadlines, weak topics and free time.
 
-00:00:23.057 --> 00:00:30.188
-“Why this?” shows the exact points behind each choice. No black box.
+00:00:11.468 --> 00:00:13.477
+Why this? shows the exact points behind each pick.
 
-00:00:30.388 --> 00:00:36.638
-She opens My Work. Adding a task only asks for the basics.
+00:00:13.677 --> 00:00:18.808
+New tasks ask for just the basics. Extras hide under More options.
 
-00:00:36.838 --> 00:00:42.795
-Times, reminders and pictures wait under More options.
+00:00:19.008 --> 00:00:21.843
+Finish homework and it suggests a quick quiz to lock it in.
 
-00:00:42.995 --> 00:00:45.619
-Then she ticks off her algebra homework.
+00:00:22.043 --> 00:00:25.230
+The quiz maker picks her weakest topic, or topics from a syllabus photo.
 
-00:00:45.819 --> 00:00:51.447
-No XP just for ticking boxes. Instead, StudyPilot suggests a quick quiz to lock it in.
+00:00:25.430 --> 00:00:29.564
+Fresh questions every time, each checked with an explanation.
 
-00:00:51.647 --> 00:00:54.138
-The quiz maker picks her weakest topic first: Algebra at 60%.
+00:00:29.764 --> 00:00:33.720
+⏩ Fast-forward: she answers the rest…
 
-00:00:54.338 --> 00:01:02.573
-She could also add a syllabus photo to pick topics from it.
-
-00:01:02.773 --> 00:01:11.275
-Questions are generated fresh each time, with a timer, so she can’t just memorise them.
-
-00:01:11.475 --> 00:01:19.947
-Every answer is checked straight away and comes with an explanation.
-
-00:01:20.147 --> 00:01:44.674
-She finishes the rest of the quiz…
-
-00:01:44.874 --> 00:01:48.879
+00:00:33.920 --> 00:00:35.636
 Results: accuracy, a new badge and a review of every answer.
 
-00:01:49.079 --> 00:01:56.111
-Every answer updates My Progress, her topic mastery and tomorrow’s plan.
+00:00:35.836 --> 00:00:39.247
+Flashcards come back on a spaced-repetition schedule.
 
-00:01:56.311 --> 00:02:05.540
-Grade 8 and up start with the shop, leaderboard and XP off, so the focus stays on studying.
+00:00:39.447 --> 00:00:43.645
+The AI assistant answers from her own data, and says which engine replied.
 
-00:02:05.740 --> 00:02:09.224
-She can switch them on herself, and they come back to the sidebar.
+00:00:43.845 --> 00:00:48.151
+Focus Mode: a study timer that logs real study minutes.
 
-00:02:09.425 --> 00:02:12.642
-Part 2: the teacher. Mr Rivera sees his class and sets work.
+00:00:48.351 --> 00:00:51.163
+My Progress tracks mastery per topic, from real evidence only.
 
-00:02:12.842 --> 00:02:22.143
-Teachers sign in to their own account with a PIN.
+00:00:51.363 --> 00:00:53.633
+Grade 8+ starts with the shop, leaderboard and XP off. She can switch them on.
 
-00:02:22.343 --> 00:02:25.553
-The teacher overview shows active work and the class-wide weak spot.
+00:00:53.833 --> 00:00:56.406
+She turns on the Reward Shop and XP and levels.
 
-00:02:25.753 --> 00:02:31.587
-Classrooms sorts topics weakest first, from the students’ real quiz evidence.
+00:00:56.606 --> 00:00:58.756
+The Reward Shop is back in her sidebar. Coins come only from finished quizzes.
 
-00:02:31.787 --> 00:02:38.539
-In Assignments, one click turns the weakest topic into targeted revision.
+00:00:58.956 --> 00:01:01.772
+She spends her coins on a premium profile picture.
 
-00:02:38.739 --> 00:02:42.757
-Publishing puts the task straight into each linked student’s My Work.
+00:01:01.972 --> 00:01:03.496
+XP and levels: her level and XP now show in the sidebar…
 
-00:02:42.961 --> 00:02:46.182
-Part 3: the parent. Jordan follows Maya’s learning.
+00:01:03.696 --> 00:01:07.441
+…and Achievements shows her level, XP to the next level and badges.
 
-00:02:46.382 --> 00:02:59.671
-Parents get a read-only view of their child’s learning.
+00:01:07.642 --> 00:01:09.408
+Part 2: the teacher.
 
-00:02:59.871 --> 00:03:06.555
-The teacher’s new revision task already shows in Maya’s workload.
+00:01:09.623 --> 00:01:15.227
+Mr Rivera sees active work and the class-wide weak spot.
 
-00:03:06.755 --> 00:03:11.454
-Focus controls let a parent block the shop, leaderboard or XP for their child.
+00:01:15.427 --> 00:01:17.940
+Classrooms sort topics weakest first.
 
-00:03:11.654 --> 00:03:14.457
-Blocked features leave the child’s sidebar. Nothing is deleted.
+00:01:18.140 --> 00:01:23.129
+One click turns that topic into a revision task for every linked student.
 
-00:03:14.659 --> 00:03:18.270
-Thanks for watching. Plan, learn and track, with AI that explains itself. All data shown is fictional.
+00:01:23.330 --> 00:01:25.088
+Part 3: the parent.
+
+00:01:25.289 --> 00:01:31.700
+Jordan gets a read-only view of Maya’s learning.
+
+00:01:31.900 --> 00:01:35.120
+The teacher’s new task is already in her workload.
+
+00:01:35.320 --> 00:01:36.952
+Parent restrictions: Focus controls decide what Maya can use.
+
+00:01:37.152 --> 00:01:39.265
+Jordan blocks the Reward Shop so she can focus on studying…
+
+00:01:39.465 --> 00:01:42.790
+…and the leaderboard and XP too. Nothing is deleted.
+
+00:01:42.990 --> 00:01:49.508
+Back on Maya’s account, the shop is gone from her sidebar…
+
+00:01:49.708 --> 00:01:54.643
+…and her switches say “Turned off by your parent”.
+
+00:01:54.856 --> 00:01:57.666
+Thanks for watching! All data shown is fictional.

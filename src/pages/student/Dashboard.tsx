@@ -37,6 +37,7 @@ import { achievementById, levelForXp } from '../../lib/achievements'
 import { addDays, cx, formatDate, gradeToStage, greeting, minutesLabel, relativeDay, STAGE_META } from '../../lib/utils'
 import { Avatar, Button, Card, EmptyState, Modal, Progress, Ring, SectionHeader, Stat, SubjectIcon } from '../../components/ui'
 import { WidgetGrid } from '../../components/WidgetGrid'
+import { TourVideoButton } from '../../components/TourVideo'
 import { ExamCountdown, MasteryBar, MiniCalendar, SectionLink, StreakStars, TaskRow } from '../../components/study'
 
 export function StudentDashboard() {
@@ -305,7 +306,10 @@ export function StudentDashboard() {
               <p className="mt-1 text-xs muted">{allDone ? 'Today’s study plan below now comes from your own work and answers. Tap “Why this?” on any block to see the reasons.' : 'Not sure where to start? After these, StudyPilot plans your day from your own work and answers, and shows why.'}</p>
             </div>
           </div>
-          <Button size="sm" variant={allDone ? 'primary' : 'ghost'} onClick={() => updatePrefs('dashboard', { startHereDismissed: true })}>{allDone ? 'Done, hide this' : 'Hide'}</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <TourVideoButton />
+            <Button size="sm" variant={allDone ? 'primary' : 'ghost'} onClick={() => updatePrefs('dashboard', { startHereDismissed: true })}>{allDone ? 'Done, hide this' : 'Hide'}</Button>
+          </div>
         </div>
         <Progress value={(doneCount / steps.length) * 100} className="mt-4" />
         <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
